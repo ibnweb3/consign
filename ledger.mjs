@@ -145,6 +145,7 @@ export function derive(log, now = Date.now()) {
     if (e.event_type === "VARIANCE_SETTLED" && s) {
       s.sold += p.settled_units; s.written_off += p.settled_units; s.open -= p.settled_units; openVariance -= p.settled_units;
       consume(p.sku, p.settled_units, e.timestamp); realHashes.push(p.fiber_payment_hash);
+      owedFunder[p.fiber_payment_hash] = split(p.wholesale_amount).funder_repayment;
     }
     if (e.event_type === "FUNDER_PAID") funderPaid[p.sale_payment_hash] = p;
     if (e.event_type === "PASSPORT_ACCEPTED") imported = p;
@@ -235,7 +236,7 @@ export const ACCOUNTS = {
 };
 export function journal(log) {
   const rows = [];
-  const post = (e, memo, lines) => rows.push({ index: e.index, event: e.event_type, memo, lines });
+  const post = (e, memo, lines) => rows.push({ index: e.index, event: e.event_type, memo, mock: !!e.payload.is_mock, lines });
   for (const e of log) {
     const p = e.payload;
     if (e.event_type === "RESTOCK") {
@@ -281,7 +282,7 @@ export function invariants(log, d = derive(log)) {
   checks.push({ name: "Every Fiber payment hash used once", ok: !dup, detail: dup ? `repeated ${dup.slice(0, 12)}…` : `${seen.size} distinct hash(es)` });
   const paid = log.filter((e) => (e.event_type === "SALE" && !e.payload.is_mock) || e.event_type === "VARIANCE_SETTLED")
     .reduce((a, e) => a + e.payload.wholesale_amount, 0);
-  const floatIn = j.rows.filter((r) => /^(Wholesale paid|Missing stock paid)/.test(r.memo))
+  const floatIn = j.rows.filter((r) => !r.mock && /^(Wholesale paid|Missing stock paid)/.test(r.memo))
     .reduce((a, r) => a + r.lines.filter((l) => l.acct === "FLOAT").reduce((x, l) => x + (l.dr || 0), 0), 0);
   checks.push({ name: "Channel float in = verified Fiber payments", ok: paid === floatIn, detail: `journal ${floatIn} tu, payments ${paid} tu from ${seen.size} hash(es)` });
   return { ok: checks.every((c) => c.ok), checks, journal: j };
