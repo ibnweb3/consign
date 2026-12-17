@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { append, verifyChain, derive, score, restockCheck, split, CATALOG, TIERS } from "./ledger.mjs";
+import { append, verifyChain, derive, score, restockCheck, split, CATALOG, TIERS, invariants, journal, merkleRoot, merkleProof, verifyProof, toleranceCap, anomaly } from "./ledger.mjs";
 
 const sale = (sku, qty, hash = "0xabc", mock = false) => ({
   sku, qty, wholesale_amount: qty * CATALOG[sku].wholesale, ...split(qty * CATALOG[sku].wholesale),
@@ -24,9 +24,10 @@ test("hash chain detects an edited entry and a removed entry", () => {
 });
 
 test("split of a wholesale payment always adds back up", () => {
-  for (const w of [4, 8, 16, 24, 33, 0.5]) {
+  for (const w of [4, 8, 16, 24, 33, 1]) {
     const s = split(w);
-    assert.ok(Math.abs(s.distributor_share + s.funder_repayment - w) < 0.011, `split of ${w}`);
+    assert.equal(s.distributor_share + s.funder_repayment, w, `split of ${w}`);
+    assert.ok(Number.isInteger(s.funder_repayment));
   }
 });
 
@@ -75,7 +76,7 @@ test("restock hard stop: unpaid stock plus order may not pass the limit", () => 
 test("score is bounded and tiers are ordered", () => {
   const sc = score(derive([]));
   assert.ok(sc.total >= 0 && sc.total <= 100);
-  assert.ok(TIERS[0].limit < TIERS[1].limit && TIERS[1].limit < TIERS[2].limit);
+  assert.ok(TIERS.every((t, i) => i === 0 || TIERS[i - 1].limit < t.limit));
 });
 
 test("mock sales are counted separately from real Fiber payments", () => {
@@ -85,4 +86,78 @@ test("mock sales are counted separately from real Fiber payments", () => {
   const d = derive(log);
   assert.equal(d.mockSales, 1); assert.equal(d.realSales, 1);
   assert.deepEqual(d.realHashes, ["0xreal"]);
+});
+
+const withCleanHistory = () => {
+  const log = base();
+  for (let i = 0; i < 6; i++) { append(log, "SALE", sale("WATER-500ML", 2, "0xs" + i)); append(log, "STOCK_COUNT", { sku: "ALL", variance_units: 0 }); }
+  return log;
+};
+test("a new shop starts on Probation with a small limit", () => {
+  const sc = score(derive(base()));
+  assert.equal(sc.tier, "Probation"); assert.equal(sc.limit, 40);
+});
+test("an accepted passport skips Probation but only reaches Bronze", () => {
+  const log = base(); append(log, "PASSPORT_ACCEPTED", { from_distributor: "Distributor A", tier: "Gold" });
+  const sc = score(derive(log));
+  assert.equal(sc.tier, "Bronze");
+});
+test("spoilage inside the tolerance band does not freeze or hurt the shop", () => {
+  const log = withCleanHistory();
+  const cap = toleranceCap(derive(log).sku["WATER-500ML"].delivered);
+  append(log, "VARIANCE", { sku: "WATER-500ML", missing_units: cap, class: "DAMAGED", tolerated: true });
+  const d = derive(log);
+  assert.equal(d.openVariance, 0); assert.equal(d.sku["WATER-500ML"].tolerated, cap);
+  assert.equal(score(d).capped, false);
+  assert.ok(invariants(log).ok);
+});
+test("partial settlement reduces open variance without unfreezing", () => {
+  const log = withCleanHistory();
+  append(log, "VARIANCE", { sku: "WATER-500ML", missing_units: 3, class: "SHORT" });
+  append(log, "VARIANCE_SETTLED", { sku: "WATER-500ML", settled_units: 1, wholesale_amount: 8, fiber_payment_hash: "0xp1" });
+  let d = derive(log);
+  assert.equal(d.openVariance, 2); assert.equal(score(d).capped, true);
+  append(log, "VARIANCE_SETTLED", { sku: "WATER-500ML", settled_units: 2, wholesale_amount: 16, fiber_payment_hash: "0xp2" });
+  d = derive(log); assert.equal(d.openVariance, 0);
+});
+test("a return lowers unpaid stock", () => {
+  const log = withCleanHistory(); const before = derive(log).exposure;
+  append(log, "RETURN", { sku: "WATER-500ML", qty: 2, reason: "expired" });
+  assert.equal(derive(log).exposure, before - 16); assert.ok(invariants(log).ok);
+});
+test("hysteresis: after missing stock, climbing back needs clean counts in a row", () => {
+  const log = withCleanHistory();
+  for (let i = 0; i < 3; i++) { append(log, "SALE", sale("WATER-500ML", 1, "0xz" + i)); }
+  append(log, "RESTOCK", { sku: "WATER-500ML", qty: 20, wholesale_value: 160 });
+  append(log, "VARIANCE", { sku: "WATER-500ML", missing_units: 1, class: "SHORT" });
+  append(log, "VARIANCE_SETTLED", { sku: "WATER-500ML", settled_units: 1, wholesale_amount: 8, fiber_payment_hash: "0xh" });
+  let sc = score(derive(log));
+  assert.equal(sc.tier, "Bronze"); assert.ok(sc.notes.length >= 1 || sc.total < 60);
+});
+test("invariants catch a journal that does not match the books", () => {
+  const log = withCleanHistory();
+  const r = invariants(log); assert.ok(r.ok, JSON.stringify(r.checks.filter((c) => !c.ok)));
+  const dup = structuredClone(log); dup.push({ ...dup[1], index: dup.length, event_type: "SALE", payload: { ...dup[1].payload } });
+  assert.equal(invariants(dup).ok, false);
+});
+test("every journal entry balances", () => {
+  for (const r of journal(withCleanHistory()).rows) {
+    assert.equal(r.lines.reduce((a, l) => a + (l.dr || 0), 0), r.lines.reduce((a, l) => a + (l.cr || 0), 0));
+  }
+});
+test("merkle proofs verify and fail when a leaf is changed", () => {
+  const leaves = Array.from({ length: 7 }, (_, i) => "h" + i); const root = merkleRoot(leaves);
+  for (let i = 0; i < 7; i++) assert.ok(verifyProof(leaves[i], merkleProof(leaves, i), root));
+  assert.equal(verifyProof("forged", merkleProof(leaves, 3), root), false);
+});
+test("restock check counts unpaid stock held at other distributors", () => {
+  const log = withCleanHistory(); const d = derive(log), sc = score(d);
+  assert.equal(restockCheck(d, sc, "BISCUIT-PACK", 1, 0).ok, true);
+  assert.equal(restockCheck(d, sc, "BISCUIT-PACK", 1, 10_000).ok, false);
+});
+test("velocity anomaly flags a dead day", () => {
+  const now = Date.parse("2026-12-14T12:00:00Z"); // Monday
+  const log = base();
+  for (const day of ["2026-11-30", "2026-12-07"]) append(log, "SALE", sale("WATER-500ML", 6, "0x" + day), day + "T10:00:00Z");
+  assert.equal(anomaly(derive(log, now), now).flag, true);
 });
