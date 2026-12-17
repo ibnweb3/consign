@@ -15,6 +15,21 @@ const what = (e) => {
   }
 };
 
+const locked = () => !sessionStorage.getItem("consign-admin");
+function applyLock() {
+  const l = locked();
+  $("#lockstate").textContent = l ? "Viewing only." : "Distributor actions unlocked.";
+  $("#unlock").textContent = l ? "Unlock actions" : "Lock again";
+  for (const id of ["#rgo", "#count", "#shrink"]) $(id).disabled = l;
+}
+$("#unlock").onclick = async () => {
+  if (!locked()) { sessionStorage.removeItem("consign-admin"); $("#pw").value = ""; say($("#lmsg"), ""); applyLock(); return; }
+  sessionStorage.setItem("consign-admin", $("#pw").value);
+  try { await api("/api/auth-check", {}); say($("#lmsg"), "Unlocked.", "ok"); }
+  catch (e) { sessionStorage.removeItem("consign-admin"); say($("#lmsg"), "Wrong password.", "bad"); }
+  applyLock();
+};
+
 async function refresh() {
   const [s, { log }] = await Promise.all([api("/api/state"), api("/api/log")]);
   $("#score").textContent = s.score.total;
@@ -57,4 +72,4 @@ $("#shrink").onclick = async () => {
   catch (e) { say($("#cmsg"), e.message, "bad"); }
   refresh();
 };
-refresh(); setInterval(() => refresh().catch(() => {}), 3000);
+applyLock(); refresh(); setInterval(() => refresh().catch(() => {}), 3000);

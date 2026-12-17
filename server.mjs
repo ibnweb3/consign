@@ -15,6 +15,8 @@ const DATA = path.join(ROOT, "data");
 fs.mkdirSync(DATA, { recursive: true });
 const PORT = Number(process.env.PORT || 5173);
 const RPC = process.env.FIBER_RPC || "http://127.0.0.1:8247"; // the distributor's Fiber node
+const ADMIN_PW = process.env.CONSIGN_ADMIN_PW || "consign-demo"; // public on purpose: this is a testnet demo
+const DEMO_SHOP_RPC = process.env.DEMO_SHOP_RPC || "http://127.0.0.1:8257"; // server-side demo shop node
 const SVC_PEER = process.env.SVC_PEER || "/ip4/127.0.0.1/tcp/8249/ws/p2p/Qma5W124jaYsM7aEv315UnpjjEtSeppnKcdj18FuVELBuc";
 
 // ---------- storage ----------
@@ -55,8 +57,8 @@ if (!log) { log = seed(); save("log.json", log); }
 
 // ---------- Fiber RPC ----------
 let rpcId = 1;
-async function rpc(method, params = {}) {
-  const r = await fetch(RPC, {
+async function rpc(method, params = {}, url = RPC) {
+  const r = await fetch(url, {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: rpcId++, method, params: [params] }),
   });
@@ -74,6 +76,32 @@ async function channelInfo() {
     return { ok: true, channels: channels.length, ready: ready.length, shop_float_ckb: Number(shopBalance) / 1e8,
       distributor_ckb: Number(ready.reduce((a, c) => a + hexToBig(c.local_balance), 0n)) / 1e8 };
   } catch (e) { return { ok: false, error: String(e.message || e) }; }
+}
+
+// ---------- demo shop: a second Fiber node run on the server so a visitor can try a sale at once ----------
+let lastDemo = 0;
+async function demoShopInfo() {
+  try {
+    const { channels } = await rpc("list_channels", {}, DEMO_SHOP_RPC);
+    const ready = channels.filter((c) => c.state.state_name === "ChannelReady");
+    return { available: ready.length > 0, float_ckb: Number(ready.reduce((a, c) => a + hexToBig(c.local_balance), 0n)) / 1e8 };
+  } catch { return { available: false, float_ckb: 0 }; }
+}
+async function demoPay(body) {
+  if (Date.now() - lastDemo < 1500) throw httpErr(429, "One demo payment at a time. Try again in a moment.");
+  lastDemo = Date.now();
+  const info = await demoShopInfo();
+  if (!info.available) throw httpErr(503, "The demo shop's Fiber channel is not ready.");
+  const inv = await makeInvoice(body);
+  const sent = await rpc("send_payment", { invoice: inv.invoice }, DEMO_SHOP_RPC);
+  let status = sent.status;
+  for (let i = 0; i < 40 && status !== "Success" && status !== "Failed"; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    status = (await rpc("get_payment", { payment_hash: sent.payment_hash }, DEMO_SHOP_RPC)).status;
+  }
+  if (status !== "Success") throw httpErr(502, `Fiber payment ${status}. Nothing was logged.`);
+  const done = await confirmPayment(inv.payment_hash);
+  return { ...done, amount_tu: inv.amount_tu, payment_hash: inv.payment_hash };
 }
 
 // ---------- keys for the passport ----------
@@ -211,7 +239,11 @@ const readJson = (req) => new Promise((res, rej) => {
 });
 const send = (res, code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
 
+const ADMIN_ONLY = new Set(["POST /api/restock", "POST /api/count", "POST /api/sim/shrink", "POST /api/sim/reset"]);
 const routes = {
+  "POST /api/auth-check": async () => ({ ok: true }),
+  "GET /api/demo-shop": async () => demoShopInfo(),
+  "POST /api/demo-sale": async (b) => demoPay(b),
   "GET /api/state": async () => state(),
   "GET /api/log": async () => ({ log, chain: verifyChain(log) }),
   "GET /api/peer": async () => ({ address: SVC_PEER, pubkey: (await rpc("node_info", {})).pubkey }),
@@ -245,9 +277,12 @@ http.createServer(async (req, res) => {
   res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
   res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
   const url = new URL(req.url, "http://x");
-  const h = routes[`${req.method} ${url.pathname}`];
+  const key = `${req.method} ${url.pathname}`;
+  const h = routes[key];
   if (h) {
-    try { send(res, 200, await h(req.method === "POST" ? await readJson(req) : {})); }
+    try {
+      if ((ADMIN_ONLY.has(key) || key === "POST /api/auth-check") && req.headers["x-admin-key"] !== ADMIN_PW)
+        throw httpErr(401, "Distributor password needed. Unlock distributor actions on the dashboard."); send(res, 200, await h(req.method === "POST" ? await readJson(req) : {})); }
     catch (e) { send(res, e.status || 500, { error: String(e.message || e) }); }
     return;
   }

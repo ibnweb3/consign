@@ -3,6 +3,8 @@
 <body><div id="head"></div>
 <main>
   <h1>Distributor dashboard</h1>
+  <section id="lock"><div class="row"><b id="lockstate">Viewing only.</b><label>Distributor password <input id="pw" type="password" autocomplete="off" style="width:160px"></label><button id="unlock" class="ghost">Unlock actions</button></div>
+    <p class="sub">Restocking and stock counts are distributor actions. This is a public testnet demo, so the demo password is <code>consign-demo</code>.</p><div class="msg" id="lmsg" hidden role="status"></div></section>
   <div class="grid">
     <div class="card"><h3>Credit score</h3><div class="big" id="score">–</div><p class="sub" id="tier"></p></div>
     <div class="card"><h3>Unpaid stock vs limit</h3><div class="big" id="expo">–</div><div class="bar-track" aria-hidden="true"><div class="bar-fill" id="expobar" style="width:0"></div></div><p class="sub" id="limit"></p></div>
@@ -24,7 +26,7 @@
     <section><h2>Stock count</h2>
       <p class="sub">The rep counts the shelf. Anything missing is logged as a variance, the score drops and restocking freezes.</p>
       <div class="row"><button id="count">Rep counts the shelf</button></div>
-      <h3 style="margin-top:14px">Demo control <span class="badge b-sim">Simulated</span></h3>
+      <h3 style="margin-top:14px">Demo control <span class="badge b-sim">Simulated</span></h3><p class="sub">Stands in for a shopkeeper selling stock for cash without recording it. The system only finds out at the next count.</p>
       <div class="row"><label>Item <select id="ssku"></select></label><label>Units <input id="sqty" type="number" min="1" max="50" value="2" style="width:80px"></label><button class="ghost" id="shrink">Shop sells off the books</button></div>
       <div class="msg" id="cmsg" hidden role="status"></div>
     </section>

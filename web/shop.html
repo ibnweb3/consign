@@ -3,11 +3,21 @@
 <body><div id="head"></div>
 <main>
   <h1>Shop till</h1>
-  <p class="sub">This page runs a Fiber node inside the browser tab. Each sale pays the distributor's wholesale price over a real Fiber channel. Keep the tab open while selling.</p>
-  <div class="grid">
+  <p class="sub">The shopkeeper sells from consigned stock. The customer pays the shop in cash. The shop then pays the distributor's wholesale price over a Fiber channel. Nothing is logged unless the node confirms that payment.</p>
+  <section><h2>Which shop?</h2>
+    <fieldset class="row" style="border:0;padding:0;margin:0">
+      <label><input type="radio" name="mode" value="demo"> <b>Demo shop</b>: instant. Its Fiber node runs on the distributor's server so you can try a sale now.</label>
+      <label><input type="radio" name="mode" value="own"> <b>My own browser shop</b>: a real Fiber node in this tab. One-time setup of about two minutes.</label>
+    </fieldset>
+  </section>
+  <div class="grid" id="own-cards" hidden>
     <div class="card"><h3>Connection</h3><div id="conn" class="big" style="font-size:22px">Starting…</div><p class="sub" id="connsub"></p></div>
     <div class="card"><h3>Channel</h3><div id="chan" class="big" style="font-size:22px">–</div><p class="sub" id="chansub"></p></div>
     <div class="card"><h3>Float left in channel</h3><div id="float" class="big" style="font-size:22px">–</div><p class="sub">What the shop can still pay with.</p></div>
+  </div>
+  <div class="grid" id="demo-cards" hidden>
+    <div class="card"><h3>Demo shop channel</h3><div id="dchan" class="big" style="font-size:22px">–</div><p class="sub">Run by the server. Same Fiber payment path, minus the browser node.</p></div>
+    <div class="card"><h3>Float left in channel</h3><div id="dfloat" class="big" style="font-size:22px">–</div></div>
   </div>
   <section id="setup" hidden><h2>One-time setup</h2><p id="setuptext"></p><div class="row"><button id="fund">Get test CKB from the faucet</button><button id="open" class="ghost">Open channel to distributor</button></div><p class="sub mono" id="addr"></p></section>
   <section><h2>Shelf</h2>
@@ -15,6 +25,6 @@
     <div class="msg" id="smsg" hidden role="status"></div>
   </section>
   <section id="settle" hidden><h2>Missing stock to pay for</h2><p class="sub">The last count found units missing. Paying for them clears the variance and unfreezes restocking.</p><div class="row" id="settlebtns"></div></section>
-  <section><h2>Payments from this tab</h2><div class="scroll"><table><thead><tr><th>Time</th><th>What</th><th class="n">Amount</th><th>Fiber payment hash</th><th>Result</th></tr></thead><tbody id="pays"></tbody></table></div></section>
+  <section><h2>Payments from this page</h2><div class="scroll"><table><thead><tr><th>Time</th><th>What</th><th class="n">Amount</th><th>Fiber payment hash</th><th>Result</th></tr></thead><tbody id="pays"></tbody></table></div></section>
 </main>
 <script type="module" src="/shop.js"></script></body></html>
