@@ -18,6 +18,7 @@ const SCOPES = { // least privilege per node
   B: [["read", "node"], ["read", "channels"], ...rw("invoices"), ...rw("payments")],
   shop: [["read", "node"], ["read", "channels"], ["write", "channels"], ...rw("payments")],
   funder: [["read", "node"]],
+  backup: [["write", "admin"], ["read", "admin"], ["read", "channels"]], // used only by backup.mjs
 };
 const expires = new Date(Date.now() + 30 * 86_400_000).toISOString().replace(/\.\d+Z$/, "Z");
 const tokens = {};

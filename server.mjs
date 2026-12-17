@@ -483,6 +483,17 @@ async function anchorLedger(L) {
     anchors.push(a); saveAll(); return a;
   });
 }
+// nightly: re-run every invariant on every ledger and write a report an accountant can open
+function nightlyChecks() {
+  const report = { at: new Date().toISOString(), ledgers: {} };
+  for (const L of allLedgers()) {
+    const r = invariants(L.log), chainRes = verifyChain(L.log);
+    report.ledgers[L.id] = { chain_ok: chainRes.ok, invariants_ok: r.ok, failed: r.checks.filter((c) => !c.ok).map((c) => `${c.name}: ${c.detail}`) };
+    if (!r.ok || !chainRes.ok) console.error(`[nightly] ${L.id} FAILED`, report.ledgers[L.id]);
+  }
+  save("invariant-report.json", report); return report;
+}
+setInterval(nightlyChecks, 24 * 3600_000).unref(); setTimeout(nightlyChecks, 5000).unref();
 setInterval(async () => { // nightly style: anchor any ledger that grew by 10+ entries since its last anchor
   for (const L of allLedgers()) {
     const last = [...anchors].reverse().find((a) => a.ledger === L.id);
@@ -639,6 +650,7 @@ const routes = {
   }),
   "POST /api/onboard": R(ADMIN, async ({ user, body }) => { if (!SHOPS[body.shop]) throw httpErr(400, "Unknown shop."); const L = openLedger(lid(user.dist, body.shop), true); return { ledger: L.id }; }),
   // integrity
+  "GET /api/invariants/report": R(["*"], async () => load("invariant-report.json", null)),
   "GET /api/invariants": R(["*"], async ({ user, L }) => { L = scopeLedger(user, L); const r = invariants(L.log); return { ok: r.ok, checks: r.checks, journal: r.journal.balances }; }),
   "POST /api/anchor": R(ADMIN, async ({ user, L }) => anchorLedger(scopeLedger(user, L))),
   "GET /api/anchors": R(pub, async ({ q }) => ({ anchors: anchors.filter((a) => !q.l || a.ledger === q.l), address: await anchorKit.address() })),
