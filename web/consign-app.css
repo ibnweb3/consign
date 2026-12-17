@@ -80,3 +80,54 @@ video#vid, video#own-vid { width: 100%; max-height: 220px; border-radius: var(--
 
 /* long unbroken content (JSON, hashes) must not stretch the pack's fr-based grids */
 .verify-layout > *, .grid-hero > *, .grid-2 > *, .grid-3 > *, .pos-layout > * { min-width: 0; }
+
+/* ===== Restraint layer: make it read as a working app, not a template =====
+   One neutral typeface, flat solid colour, small radii, borders instead of glows, no gloss or blur. */
+:root {
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 10px;
+  --shadow-xs: none; --shadow-sm: none; --shadow-md: 0 8px 24px rgba(0,0,0,.12); --shadow-card: 0 8px 24px rgba(0,0,0,.18);
+}
+body { background: var(--bg) !important; background-image: none !important; font-feature-settings: "cv11", "ss01"; }
+h1, h2, h3, .page-title, .hero-value, .metric-num, .brand, .card-title, .passport-score { letter-spacing: 0 !important; }
+.app-header, .mobile-dock, .overlay { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.app-header { background: var(--surface) !important; border-bottom: 1px solid var(--border); }
+.testnet-ribbon { background: var(--surface-muted); }
+.brand-mark { background: var(--accent) !important; border-radius: 6px; box-shadow: none !important; }
+.segmented-nav { border-radius: 8px; padding: 3px; box-shadow: none; background: var(--surface-muted); }
+.nav-pill { border-radius: 6px !important; box-shadow: none !important; background: var(--surface) !important; border: 1px solid var(--border); }
+.segmented-nav a { border-radius: 6px; }
+.status-pill, .who-btn, .icon-btn, .seg-group, .seg-group button { border-radius: 8px; }
+.who-btn .avatar { border-radius: 6px; }
+.card, .receipt, .modal-box, .drawer-panel, .toast, .tile-btn, .list-row, .chain-entry, .sku-card, .setup-step, .verify-banner, .legend-strip { box-shadow: none !important; }
+.card { background-image: none !important; }
+.hero-card { background: var(--surface) !important; background-image: none !important; }
+.badge { border-radius: 4px; letter-spacing: 0; text-transform: none; font-weight: 600; }
+.card-eyebrow, .passport-kicker, th { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+.btn, .btn-graphic, .btn-danger, .gbtn { border-radius: 8px; box-shadow: none !important; background-image: none !important; transition: background .12s, border-color .12s; }
+.btn-graphic { background: var(--accent) !important; color: var(--accent-contrast) !important; border: 1px solid var(--accent) !important; }
+.btn-graphic:hover:not(:disabled) { background: var(--accent-bright) !important; transform: none !important; }
+.btn-danger { background: var(--danger) !important; color: #fff !important; }
+.btn:hover:not(:disabled) { transform: none !important; background: var(--surface-hover); }
+.ripple-ink { display: none !important; }
+.btn-graphic .btn-badge, .btn-graphic::before, .btn-graphic::after { box-shadow: none !important; }
+.tile-btn { border-radius: 10px; transition: border-color .12s, background .12s; }
+.tile-btn:hover:not(:disabled) { transform: none !important; border-color: var(--border-strong); background: var(--surface-hover); }
+.tile-icon { border-radius: 8px; box-shadow: none !important; background-image: none !important; }
+.progress-fill, .progress-fill.is-warn, .progress-fill.is-danger, .score-bar-fill, .score-bar-fill.is-warn, .score-bar-fill.is-danger, .split-ratio-dist, .split-ratio-fund, .bar-fill { background-image: none !important; }
+.progress-fill, .score-bar-fill, .split-ratio-dist, .bar-fill { background-color: var(--accent) !important; }
+.split-ratio-fund { background-color: var(--info) !important; }
+.progress-fill.is-warn, .score-bar-fill.is-warn { background-color: var(--warn) !important; }
+.progress-fill.is-danger, .score-bar-fill.is-danger { background-color: var(--danger) !important; }
+.progress-track, .split-ratio-bar, .score-bar-track { border-radius: 4px; } .progress-fill, .score-bar-fill, .split-ratio-dist, .split-ratio-fund { border-radius: 4px; }
+.passport-face { background: #14201b !important; background-image: none !important; border-radius: 12px; box-shadow: none !important; }
+.passport-card.is-invalid .passport-face { background: #2a1513 !important; }
+.passport-face::after { display: none !important; }
+.sku-card { border-radius: 10px; } .sku-card-art, .sku-thumb { border-radius: 8px; background-image: none !important; }
+.receipt-check { border-radius: 6px; background-image: none !important; }
+.mobile-dock { border-radius: 12px; background: var(--surface) !important; box-shadow: none; }
+.mobile-dock a { border-radius: 8px; }
+.pick { border-radius: 8px; }
+.brand-sub, .who-btn, .status-pill { white-space: nowrap; }
+.tile-btn { align-content: space-between; }
