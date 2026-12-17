@@ -41,7 +41,7 @@ async function refresh() {
   $("#limit").textContent = `Limit ${s.score.limit} tu. Room to restock: ${Math.max(0, s.score.limit - s.exposure)} tu.`;
   $("#funder").textContent = money(s.funder_outstanding);
   $("#float").textContent = s.channel.ok ? `${s.channel.shop_float_ckb.toFixed(2)} CKB` : "offline";
-  $("#chan").textContent = s.channel.ok ? `Shop's side of the channel. ${s.channel.ready} channel(s) ready. Testnet minimum size, not a sizing recommendation.` : "Distributor Fiber node not reachable.";
+  $("#chan").textContent = s.channel.ok ? `Total on the shops' side across ${s.channel.ready} ready channel(s) (demo shop plus browser shops). Testnet channel size, not a sizing recommendation.` : "Distributor Fiber node not reachable.";
   $("#parts").innerHTML = s.score.parts.map((p) => `<tr><td>${p.name}</td><td class="n">${p.weight}</td><td class="n">${p.points}</td><td>${esc(p.how)}</td></tr>`).join("");
   $("#tiers").textContent = "Tiers: " + s.tiers.map((t) => `${t.name} from ${t.min} points, limit ${t.limit} tu`).join(" · ") + ".";
   $("#capnote").innerHTML = s.score.capped ? '<div class="msg bad">Missing stock is unsettled, so the tier is capped at Bronze and restocking is frozen until the shop pays for it.</div>' : "";
