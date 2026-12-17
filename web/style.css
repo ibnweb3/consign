@@ -46,3 +46,4 @@ select,input{border:1px solid var(--line);border-radius:6px;padding:7px 8px;back
 .mono{font-family:var(--mono);font-size:12px;word-break:break-all}
 .live{position:absolute;left:-9999px}
 @media (prefers-reduced-motion:no-preference){.bar-fill{transition:width .3s}}
+[hidden]{display:none!important}
