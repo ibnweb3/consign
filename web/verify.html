@@ -1,50 +1,189 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Consign – Passport and verify</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
-<body><div id="head"></div>
-<main>
-  <div class="card-head" style="flex-wrap:wrap">
-    <div><div class="eyebrow">Cryptographic credential</div><h1>Passport &amp; verify</h1></div>
-    <span class="chip chip-neutral" id="verdict">Checking…</span>
-  </div>
-  <p class="sub pos-note">No sign-in needed. Everything below is checked in your browser: it downloads the log, then recomputes every hash, signature and Merkle root itself.</p>
-  <section class="noprint"><div class="row"><label for="lsel">Ledger</label><select id="lsel"></select></div></section>
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Consign – Passport and verify</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin="anonymous" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin="anonymous" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0f5f4a" />
+  <link rel="stylesheet" href="/consign-ui.css" />
+  <link rel="stylesheet" href="/consign-app.css" />
+  <script src="/consign-ui.js" defer></script>
+</head>
+<body>
+  <div id="head"></div>
 
-  <div class="passport-layout">
-    <div class="passport-stage" style="display:grid;gap:14px">
-      <div class="p-tilt" id="pTilt"><div class="p-flipper" id="pFlip">
-        <div class="p-face" id="pFront"></div>
-        <div class="p-face p-back" id="pBack"></div>
-      </div></div>
-      <div class="toolbar-grid noprint" style="margin-top:6px">
-        <button class="gbtn ripple-host" id="recheck">Verify chain again</button>
-        <button class="gbtn ripple-host" id="flip">Flip card</button>
-        <button class="gbtn ripple-host" id="copy" disabled>Copy JSON</button>
-        <button class="gbtn ripple-host" id="dl" disabled>Download</button>
+  <main class="app-main" id="main">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Verify &amp; Credit Passport</h1>
+        <p class="page-sub">No sign-in needed to check. Everything below is recomputed in your browser: it downloads the log, then checks every hash, signature and Merkle root itself.</p>
       </div>
-      <div class="card card-pad noprint" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-        <div><div style="font-weight:700;font-size:13.5px">Simulate tamper (view only)</div><div class="sub" style="margin:2px 0 0">Changes one entry in this page's memory, never on the server, to show the check catching it.</div></div>
-        <label class="switch" for="tamper"><input type="checkbox" id="tamper"><span class="switch-track"></span></label>
+      <div class="row-wrap">
+        <label class="row-inline" for="lsel"><span class="list-meta">Ledger</span><select class="select" id="lsel"></select></label>
+        <button type="button" class="btn btn-sm" id="btn-flip-passport">Flip Card</button>
+        <button type="button" class="btn btn-sm" id="btn-tamper-toggle">Simulate Tamper (View Only)</button>
       </div>
     </div>
 
-    <div style="display:grid;gap:18px;min-width:0">
-      <section class="card card-pad">
-        <div class="card-head"><div><div class="eyebrow">Hash-chain explorer</div><div class="card-title" id="chaintitle">Log</div></div></div>
-        <div id="chain" class="msg">Checking…</div><div id="sigs" class="msg" style="margin-top:8px" hidden></div>
-        <div id="rows" style="margin-top:14px"></div>
-        <button class="ghost" id="more" hidden style="margin-top:10px">Show all entries</button>
-      </section>
+    <!-- Live integrity banner -->
+    <div class="verify-banner" id="verify-status-banner" data-state="idle">
+      <div class="row">
+        <div>
+          <strong id="verify-status-title">Checking the chain…</strong>
+          <div id="verify-status-detail" style="font-weight:500;font-size:12.5px">Recomputing SHA-256 links from the first entry to the latest.</div>
+        </div>
+      </div>
+      <span class="badge badge-neutral" id="passport-status-badge">Unchecked</span>
     </div>
-  </div>
 
-  <section class="card card-pad"><div class="eyebrow">Public chain</div><div class="card-title">History anchored on CKB testnet</div><p class="sub">Each anchor stores the Merkle root of the first N log entries in a cell on the public chain. A distributor who rewrites history cannot also rewrite that cell.</p><div id="anch"></div></section>
+    <!-- 3D passport card + verification actions -->
+    <section class="verify-layout">
+      <div>
+        <div class="passport-stage" id="passport-stage" title="Click to flip card">
+          <div class="passport-card" id="passport-card">
+            <div class="passport-face">
+              <div class="row-between">
+                <div>
+                  <div class="passport-kicker" id="passport-kicker">Consign Credit Passport</div>
+                  <div style="font-size:19px;font-weight:800;margin-top:4px" id="passport-shop-name">No passport loaded</div>
+                  <div class="mono" style="font-size:11.5px;color:rgba(243,247,245,0.62)" id="passport-shop-id">Issue one below, or paste one someone gave you</div>
+                </div>
+                <span class="badge" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.22)" id="passport-tier">—</span>
+              </div>
 
-  <section class="card card-pad"><div class="eyebrow">Credit passport</div><div class="card-title">Issue or check a passport</div>
-    <p class="sub">A signed summary of one shop's record, signed by the distributor, the shop and Consign. A verifier gives a one-time challenge so an old passport cannot be replayed.</p>
-    <div class="row noprint"><label for="nonce">Verifier's challenge</label><input id="nonce" placeholder="from the distributor you are applying to" style="width:280px"><button id="issue">Issue a passport</button></div>
-    <div class="msg" id="imsg" hidden role="status" style="margin-top:10px"></div>
-    <details style="margin-top:12px;box-shadow:none;padding:12px 14px"><summary>Or check a passport someone gave you</summary><textarea id="pin" placeholder="Paste passport JSON" style="margin:10px 0"></textarea><button id="pcheck" class="ghost">Check this passport</button></details>
-    <div id="pp" style="margin-top:14px"></div>
-  </section>
-</main>
-<script type="module" src="/verify.js"></script></body></html>
+              <div class="row-between" style="align-items:flex-end">
+                <div>
+                  <div class="passport-kicker">Deterministic Score</div>
+                  <div class="passport-score tabular" id="passport-score">—</div>
+                </div>
+                <div style="text-align:right">
+                  <div class="passport-kicker">Credit Limit</div>
+                  <div style="font-size:22px;font-weight:800" class="tabular" id="passport-limit">—</div>
+                </div>
+              </div>
+
+              <div class="passport-metrics tabular">
+                <div><span>Real sales</span><strong id="passport-volume">—</strong></div>
+                <div><span>Mock sales</span><strong id="passport-shrinkage">—</strong></div>
+                <div><span>Log entries</span><strong id="passport-payments">—</strong></div>
+              </div>
+            </div>
+
+            <div class="passport-face passport-back">
+              <div class="row-between">
+                <div class="passport-kicker">Cryptographic Binding</div>
+                <span class="mono" style="font-size:11px;color:rgba(243,247,245,0.68)" id="passport-issued-at">valid until: —</span>
+              </div>
+
+              <div class="passport-back-row">
+                <div class="passport-meta-list">
+                  <div><span>Log Head Hash</span><strong id="passport-head-hash">—</strong></div>
+                  <div><span>Distributor / Shop / Consign keys</span><strong id="passport-sig">—</strong></div>
+                </div>
+                <div class="qr-slot" id="passport-qr" aria-label="Visual fingerprint of the signature, not a scannable code">
+                  <span style="font-size:10px;text-align:center;font-weight:700">—</span>
+                </div>
+              </div>
+
+              <div style="font-size:11px;color:rgba(243,247,245,0.64)" id="passport-verifier-note">
+                The grid is a visual fingerprint, not a scannable code. Proofs verify recorded Fiber payments and intact chain order; physical counts remain the safeguard against off-book cash sales.
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="passport-hint">Hover to tilt · Click the card to flip for keys and fingerprint</p>
+      </div>
+
+      <div class="card stack-md">
+        <div class="card-header" style="margin-bottom:0">
+          <h2 class="card-title">Verification Controls</h2>
+          <span class="badge badge-live">Client-Side Web Crypto</span>
+        </div>
+
+        <div class="grid-tiles">
+          <button type="button" class="btn-graphic" id="btn-verify-chain">Verify Chain</button>
+          <button type="button" class="btn" id="btn-verify-passport">Verify Passport</button>
+          <button type="button" class="btn" id="btn-copy-passport">Copy JSON</button>
+          <button type="button" class="btn" id="btn-download-passport">Download JSON</button>
+        </div>
+
+        <div class="field">
+          <label for="passport-json-pre">Signed Passport Payload (JSON)</label>
+          <pre class="json-pre" id="passport-json-pre">No passport loaded yet.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 verification check summary cards -->
+    <section class="grid-3">
+      <div class="card">
+        <span class="card-eyebrow">Hash Chain Integrity</span>
+        <div class="metric-num" id="check-chain-status">—</div>
+        <div class="list-meta" id="check-chain-meta">First entry to latest</div>
+      </div>
+      <div class="card">
+        <span class="card-eyebrow">Passport Signatures</span>
+        <div class="metric-num" id="check-sig-status">—</div>
+        <div class="list-meta" id="check-sig-meta">Load a passport to check it</div>
+      </div>
+      <div class="card">
+        <span class="card-eyebrow">Real Fiber-Backed Entries</span>
+        <div class="metric-num tabular" id="check-fiber-count">—</div>
+        <div class="list-meta" id="check-fiber-meta">Entries linked to a real payment hash (mock seed history excluded)</div>
+      </div>
+    </section>
+
+    <div class="msg" id="sigs" hidden style="margin-bottom:16px"></div>
+
+    <!-- Expandable hash-chain explorer -->
+    <section class="card" style="margin-bottom:16px">
+      <button type="button" class="accordion-toggle" id="chain-toggle" aria-expanded="true" aria-controls="chain-body">
+        <div>
+          <h2 class="card-title" id="chaintitle">Hash-Chain Explorer</h2>
+          <p class="list-meta">Every entry, its prev_hash link, and the real Fiber payment_hash where there is one</p>
+        </div>
+        <span class="list-meta" id="chain-chevron">Hide chain</span>
+      </button>
+      <div class="chain-body" id="chain-body" style="margin-top:14px">
+        <div class="list" id="chain-list"><div class="empty-state">Loading…</div></div>
+        <button type="button" class="btn btn-sm" id="more" hidden style="margin-top:10px">Show all entries</button>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:16px">
+      <div class="card-header"><div><h2 class="card-title">History anchored on CKB testnet</h2><p class="list-meta">Each anchor stores the Merkle root of the first N log entries in a cell on the public chain. A distributor who rewrote history would no longer match it.</p></div></div>
+      <div id="anch"><p class="sub">Checking…</p></div>
+    </section>
+
+    <section class="card" style="margin-bottom:16px">
+      <div class="card-header"><div><h2 class="card-title">Issue or check a passport</h2><p class="list-meta">A signed summary of one shop's record, signed by the distributor, the shop and Consign. A verifier gives a one-time challenge so an old passport cannot be replayed.</p></div></div>
+      <div class="row-inline noprint">
+        <div class="field" style="flex:1;min-width:220px"><label for="nonce">Verifier's challenge</label><input class="input" id="nonce" placeholder="from the distributor you are applying to"></div>
+        <button type="button" class="btn-graphic" id="issue" style="align-self:flex-end">Issue a passport</button>
+      </div>
+      <div class="msg" id="imsg" hidden role="status" style="margin-top:10px"></div>
+      <details style="margin-top:12px"><summary>Or check a passport someone gave you</summary>
+        <textarea id="pin" placeholder="Paste passport JSON" style="margin:10px 0"></textarea>
+        <button type="button" class="btn" id="pcheck">Check this passport</button></details>
+      <div id="pp" style="margin-top:14px"></div>
+    </section>
+
+    <div class="legend-strip">
+      <strong>Scope note:</strong>
+      <span class="badge badge-live">Live</span> SHA-256 chain, Ed25519 signatures, recorded Fiber payment hashes, CKB anchors
+      <span class="badge badge-mock">Mock</span> Customer cash sales and seed history
+      <span class="badge badge-demo">View-Only</span> Simulate Tamper edits memory inside this verifier only, never the server
+    </div>
+  </main>
+
+  <div id="foot"></div>
+  <script type="module" src="/verify.js"></script>
+</body>
+</html>

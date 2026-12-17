@@ -1,7 +1,265 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Consign – Distributor overview</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
-<body><div id="head"></div>
-<main>
-  <div id="app"><p class="sub" role="status">Loading the books…</p></div>
-</main><div class="live" aria-live="polite" id="live"></div>
-<script type="module" src="/dash.js"></script></body></html>
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Consign – Distributor overview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin="anonymous" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin="anonymous" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0f5f4a" />
+  <link rel="stylesheet" href="/consign-ui.css" />
+  <link rel="stylesheet" href="/consign-app.css" />
+  <script src="/consign-ui.js" defer></script>
+</head>
+<body>
+  <div id="head"></div>
+
+  <main class="app-main" id="main">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title" id="page-title">Distributor Overview</h1>
+        <p class="page-sub" id="page-sub">Consigned stock, per-sale Fiber settlements and credit controls.</p>
+      </div>
+      <div class="row-wrap">
+        <span class="badge badge-live">Fiber Payment: Live</span>
+        <span class="badge badge-sim">Funder Advance: Simulated</span>
+      </div>
+    </div>
+
+    <div id="alerts"></div>
+
+    <!-- Hero exposure + duotone graphic action tiles -->
+    <section class="grid-hero">
+      <div class="card hero-card">
+        <div>
+          <div class="row-between">
+            <span class="card-eyebrow" id="hero-eyebrow">Unpaid Consigned Stock</span>
+            <span class="badge badge-neutral" id="restock-status-badge">Restock: —</span>
+          </div>
+          <div class="hero-value tabular">
+            <span id="kpi-unpaid-stock">—</span><span class="hero-unit" id="kpi-unit">tu</span>
+          </div>
+          <p class="page-sub tabular" style="margin-bottom:12px">
+            Credit limit: <strong id="kpi-credit-limit">—</strong> · Room to restock: <strong id="kpi-headroom">—</strong>
+          </p>
+          <div class="progress-track" aria-label="Credit utilization">
+            <div class="progress-fill" id="credit-progress-fill"></div>
+          </div>
+          <p class="list-meta" id="kpi-channels" style="margin-top:8px"></p>
+        </div>
+
+        <div class="freeze-banner" id="freeze-banner" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="flex-shrink:0;margin-top:1px"><path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+          <div>
+            <strong id="freeze-reason-title">Restocking frozen due to missing stock</strong>
+            <div id="freeze-reason-text" style="font-weight:500;margin-top:2px">The shop owner pays for the missing stock on the till page to unlock restocking.</div>
+          </div>
+        </div>
+
+        <div class="row-wrap">
+          <button type="button" class="btn-graphic" id="btn-open-restock" data-open-modal="modal-restock">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Restock Shop
+          </button>
+          <button type="button" class="btn" id="btn-rates">Rates</button>
+          <button type="button" class="btn" id="btn-anchor">Anchor on CKB</button>
+          <a class="btn" href="/verify.html">Verify the record</a>
+        </div>
+      </div>
+
+      <div class="grid-tiles">
+        <button type="button" class="tile-btn" data-tone="accent" id="tile-restock" data-open-modal="modal-restock">
+          <span class="tile-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M12 22V12M21 8l-9 4-9-4"/></svg></span>
+          <span><span class="tile-title">Restock</span><span class="tile-sub" id="tile-restock-sub">Enforces limit hard-stop</span></span>
+        </button>
+
+        <button type="button" class="tile-btn" data-tone="info" id="tile-count">
+          <span class="tile-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12l2 2 4-4"/></svg></span>
+          <span><span class="tile-title">Count Stock</span><span class="tile-sub">Blind count, co-signed</span></span>
+        </button>
+
+        <button type="button" class="tile-btn" data-tone="danger" id="tile-shrink">
+          <span class="tile-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
+          <span><span class="tile-title">Simulate Shrink <span class="badge badge-demo">Demo</span></span><span class="tile-sub">Test the variance freeze</span></span>
+        </button>
+
+        <button type="button" class="tile-btn" data-tone="warn" id="tile-settle">
+          <span class="tile-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></span>
+          <span><span class="tile-title">Settle Variance</span><span class="tile-sub" id="tile-settle-sub">Unlock restocking</span></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Waiting for a co-signature -->
+    <section class="card" id="ops-card" style="margin-bottom:16px" hidden>
+      <div class="card-header"><div><h2 class="card-title">Waiting on signatures</h2><p class="list-meta">Restocks, counts and returns need both the distributor and the shop to sign before they enter the log.</p></div></div>
+      <div class="scroll"><table><tbody id="ops-rows"></tbody></table></div>
+    </section>
+
+    <!-- 3 key metrics -->
+    <section class="grid-3">
+      <div class="card metric-card is-clickable" id="card-score-trigger" role="button" tabindex="0">
+        <div>
+          <span class="card-eyebrow">Credit Score &amp; Tier</span>
+          <div class="row" style="margin-top:6px"><span class="badge badge-live" id="kpi-tier">—</span></div>
+          <p class="list-meta" style="margin-top:6px">Click for score breakdown</p>
+        </div>
+        <div class="gauge" aria-label="Credit score gauge">
+          <svg viewBox="0 0 68 68"><circle class="gauge-bg" cx="34" cy="34" r="27"></circle><circle class="gauge-fg" id="score-gauge-fg" cx="34" cy="34" r="27"></circle></svg>
+          <span class="gauge-label tabular" id="score-gauge-label">—</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="card-eyebrow">Wholesale Settled</span>
+        <div class="metric-num tabular" id="kpi-settled-total">—</div>
+        <div class="list-meta tabular" id="kpi-payment-count">— real Fiber payments</div>
+      </div>
+
+      <div class="card">
+        <div class="row-between"><span class="card-eyebrow">Shop Margin Earned</span><span class="badge badge-neutral">Metric Only</span></div>
+        <div class="metric-num tabular" id="kpi-shop-margin">—</div>
+        <div class="list-meta">Kept locally by the shop; not routed over Fiber</div>
+      </div>
+    </section>
+
+    <!-- 7-day activity and the 2-way split -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div><h2 class="card-title">7-Day Settlement Activity</h2><p class="list-meta">Wholesale value paid per day</p></div>
+          <span class="badge badge-mock" id="chart-source-badge">Seed + Live</span>
+        </div>
+        <div class="bar-chart" id="activity-chart"><div class="empty-state" style="grid-column:1 / -1">Loading…</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div><h2 class="card-title">Wholesale Repayment Split</h2><p class="list-meta">2-way allocation of each wholesale payment</p></div>
+          <span class="badge badge-sim" id="split-badge">[Simulated Split]</span>
+        </div>
+        <div class="split-ratio-bar" aria-label="Wholesale split ratio">
+          <div class="split-ratio-dist" id="split-bar-dist" style="width:70%"></div>
+          <div class="split-ratio-fund" id="split-bar-fund" style="width:30%"></div>
+        </div>
+        <div class="list" id="split-ledger-list">
+          <div class="row-between list-row"><div><div class="list-title">Distributor Share</div><div class="list-meta">Inventory cost recovery</div></div><strong class="tabular" id="split-distributor">—</strong></div>
+          <div class="row-between list-row"><div><div class="list-title">Funder Repayment &amp; Yield</div><div class="list-meta" id="split-funder-note">Share of each wholesale payment</div></div><strong class="tabular" id="split-funder">—</strong></div>
+          <div class="row-between list-row"><div><div class="list-title">Owed to the funder now</div><div class="list-meta" id="split-owed-note">Queued or retrying over Fiber</div></div><strong class="tabular" id="split-owed">—</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Shelf stock and the hash-chained log -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-header"><h2 class="card-title">Shelf Stock</h2><span class="list-meta" id="stock-updated-at">Live inventory</span></div>
+        <div class="list" id="stock-list"><div class="empty-state">Loading…</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Recent Hash-Chained Log</h2>
+          <div class="filter-row noprint" role="group" aria-label="Filter the log" id="log-filter">
+            <button type="button" class="btn btn-sm is-active-toggle" data-filter="ALL">All</button>
+            <button type="button" class="btn btn-sm" data-filter="REAL">Real</button>
+            <button type="button" class="btn btn-sm" data-filter="MOCK">Mock seed</button>
+          </div>
+        </div>
+        <div class="list" id="activity-log-list"><div class="empty-state">Loading…</div></div>
+        <div class="row-wrap noprint" style="margin-top:12px">
+          <a href="/verify.html" class="btn btn-sm">Verify &amp; Passport</a>
+          <button type="button" class="btn btn-sm" id="btn-csv">Download CSV</button>
+          <button type="button" class="btn btn-sm" id="btn-print">Print / save as PDF</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Integrity, anchors, credit across distributors -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-header"><div><h2 class="card-title">Integrity</h2><p class="list-meta">Books and chain</p></div><span class="badge badge-neutral" id="integrity-badge">—</span></div>
+        <div class="list" id="integrity-list"></div>
+        <p class="sub" id="chain-line"></p>
+        <h3 class="card-eyebrow" style="margin-top:14px;display:block">Anchored on CKB testnet</h3>
+        <div class="list" id="anchor-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div><h2 class="card-title">Credit across distributors</h2><p class="list-meta">One shop, many distributors</p></div></div>
+        <div class="scroll"><table><thead><tr><th>Distributor</th><th class="n">Unpaid</th><th class="n">Limit</th></tr></thead><tbody id="exposure-rows"></tbody></table></div>
+        <p class="sub" id="exposure-note"></p>
+        <h3 class="card-eyebrow" style="margin-top:14px;display:block">Take a passport from another distributor</h3>
+        <div class="row-inline" style="margin:8px 0"><button type="button" class="btn btn-sm" id="chal">Make a fresh challenge</button><span class="mono" id="nonce"></span></div>
+        <p class="sub">The shop gives its passport for this challenge (Passport page). Paste it here. Each challenge works once and expires in 15 minutes.</p>
+        <textarea id="ppin" placeholder="Paste a passport JSON" aria-label="Passport JSON" style="margin-top:8px"></textarea>
+        <div class="row-inline" style="margin-top:8px"><button type="button" class="btn-graphic" id="ppgo">Check and accept</button></div>
+        <div class="msg" id="pmsg" hidden role="status" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:16px">
+      <div class="card-header"><div><h2 class="card-title">Funder payouts</h2><p class="list-meta">Each real payment's funder share is paid from this distributor's node to the funder's node over Fiber. If the funder is offline or there is no route, it stays owed and is retried; nothing is dropped.</p></div></div>
+      <div class="scroll"><table><thead><tr><th>Sale payment</th><th class="n">Amount</th><th>State</th><th class="n">Tries</th><th>Note</th></tr></thead><tbody id="payout-rows"></tbody></table></div>
+    </section>
+
+    <div class="legend-strip">
+      <strong>Real vs simulated:</strong>
+      <span class="badge badge-live">Live</span> Fiber payments between nodes, SHA-256 chain, per-sale funder payouts
+      <span class="badge badge-mock">Mock</span> Customer sales and seed history
+      <span class="badge badge-sim">Simulated</span> The funder's advance when stock is delivered
+    </div>
+  </main>
+
+  <div id="foot"></div>
+
+  <!-- Restock modal -->
+  <div class="overlay" id="modal-restock" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-restock-title">
+      <div class="card-header">
+        <h3 class="card-title" id="modal-restock-title">Propose a delivery</h3>
+        <button type="button" class="icon-btn" data-close-modal="modal-restock" aria-label="Close">×</button>
+      </div>
+      <form id="form-restock" class="stack-md">
+        <p class="sub" style="margin:0">Blocked when unpaid stock here plus at other distributors plus this order is over the limit, or while missing stock is unsettled. The shop owner co-signs to confirm receipt.</p>
+        <div class="field"><label for="restock-sku">SKU</label><select id="restock-sku" class="select"></select></div>
+        <div class="field"><label for="restock-qty">Quantity</label><input id="restock-qty" class="input tabular" type="number" min="1" max="200" value="5" required /></div>
+        <div class="field"><label for="restock-batch">Batch (optional)</label><input id="restock-batch" class="input" placeholder="auto" /></div>
+        <div class="field"><label for="restock-expiry">Expiry (optional)</label><input id="restock-expiry" class="input" type="date" /></div>
+        <div class="pos-error" id="restock-hardstop-msg" hidden></div>
+        <div class="row-between">
+          <button type="button" class="btn" data-close-modal="modal-restock">Cancel</button>
+          <button type="submit" class="btn-graphic" id="btn-submit-restock">Propose delivery</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Simulate shrink modal -->
+  <div class="overlay" id="modal-shrink" aria-hidden="true">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-shrink-title">
+      <div class="card-header">
+        <h3 class="card-title" id="modal-shrink-title">Simulate shrink <span class="badge badge-demo">Demo</span></h3>
+        <button type="button" class="icon-btn" data-close-modal="modal-shrink" aria-label="Close">×</button>
+      </div>
+      <form id="form-shrink" class="stack-md">
+        <p class="sub" style="margin:0">Stands in for a shopkeeper selling stock for cash without recording it. The system only finds out at the next count, taken on the Stock count page.</p>
+        <div class="field"><label for="shrink-sku">SKU</label><select id="shrink-sku" class="select"></select></div>
+        <div class="field"><label for="shrink-qty">Units sold off the books</label><input id="shrink-qty" class="input tabular" type="number" min="1" max="50" value="2" required /></div>
+        <div class="pos-error" id="shrink-msg" hidden></div>
+        <div class="row-between">
+          <button type="button" class="btn" data-close-modal="modal-shrink">Cancel</button>
+          <button type="submit" class="btn-graphic">Shop sells off the books</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/dash.js"></script>
+</body>
+</html>

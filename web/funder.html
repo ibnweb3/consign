@@ -1,11 +1,45 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Consign – Funder</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
-<body><div id="head"></div>
-<main>
-  <div><div class="eyebrow">Read only</div><h1>Funder portfolio</h1></div>
-  <p class="sub pos-note">Read-only. Every shop the funder backs, what is unpaid, what is owed to the funder, and whether each ledger's chain and books check out. Payouts arrive over Fiber at the funder's node.</p>
-  <div id="summary" class="grid"></div>
-  <section><h2>Shops backed</h2><div class="scroll"><table><thead><tr><th>Shop</th><th>Distributor</th><th>Tier</th><th class="n">Unpaid stock</th><th class="n">Limit</th><th class="n">Missing</th><th class="n">Owed to funder</th><th class="n">Payouts made</th><th>Checks</th></tr></thead><tbody id="rows"></tbody></table></div></section>
-  <section><h2>Payout queue</h2><div class="scroll"><table><thead><tr><th>Sale payment</th><th>Ledger</th><th class="n">Amount</th><th>State</th><th class="n">Tries</th><th>Last problem</th></tr></thead><tbody id="ob"></tbody></table></div></section>
-</main>
-<script type="module" src="/funder.js"></script></body></html>
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Consign – Funder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin="anonymous" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin="anonymous" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0f5f4a" />
+  <link rel="stylesheet" href="/consign-ui.css" />
+  <link rel="stylesheet" href="/consign-app.css" />
+  <script src="/consign-ui.js" defer></script>
+</head>
+<body>
+  <div id="head"></div>
+  <main class="app-main" id="main">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Funder Portfolio</h1>
+        <p class="page-sub">Read-only. Every shop the funder backs, what is unpaid, what is owed to the funder, and whether each ledger's chain and books check out. Payouts arrive over Fiber at the funder's node.</p>
+      </div>
+      <div class="row-wrap"><span class="badge badge-neutral">Read only</span></div>
+    </div>
+
+    <section id="summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:16px"></section>
+
+    <section class="card" style="margin-bottom:16px">
+      <div class="card-header"><h2 class="card-title">Shops backed</h2></div>
+      <div class="scroll"><table><thead><tr><th>Shop</th><th>Distributor</th><th>Tier</th><th class="n">Unpaid stock</th><th class="n">Limit</th><th class="n">Missing</th><th class="n">Owed to funder</th><th class="n">Payouts made</th><th>Checks</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Payout queue</h2></div>
+      <div class="scroll"><table><thead><tr><th>Sale payment</th><th>Ledger</th><th class="n">Amount</th><th>State</th><th class="n">Tries</th><th>Last problem</th></tr></thead><tbody id="ob"></tbody></table></div>
+    </section>
+  </main>
+  <div id="foot"></div>
+  <script type="module" src="/funder.js"></script>
+</body>
+</html>

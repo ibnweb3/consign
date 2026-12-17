@@ -1,20 +1,51 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Consign – Stock count</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
-<body><div id="head"></div>
-<main>
-  <div><div class="eyebrow">Field audit</div><h1>Blind stock count</h1></div>
-  <p class="sub pos-note">Count what is physically on the shelf and enter it. This screen never shows what the books expect, so there is nothing to copy. If a count is short, pick why. A photo of the shelf is required: only its fingerprint (SHA-256) goes into the log, the picture stays with you. The shop owner then co-signs the count.</p>
-  <section>
-    <div class="row noprint"><label>Scan or type a barcode <input id="bc" inputmode="numeric" style="width:180px"></label><button class="ghost" id="scan">Scan with camera</button></div>
-    <video id="vid" playsinline muted hidden></video><div class="msg" id="bmsg" hidden role="status"></div>
-    <div class="scroll"><table><thead><tr><th>Item</th><th class="n">Counted on the shelf</th><th>If short, why?</th></tr></thead><tbody id="rows"></tbody></table></div>
-    <div class="row" style="margin-top:10px"><label>Shelf photo <input type="file" id="photo" accept="image/*" capture="environment"></label><span class="mono" id="hash"></span></div>
-    <div class="row" style="margin-top:10px"><button id="submit">Submit count</button></div>
-    <div class="msg" id="msg" hidden role="status"></div>
-  </section>
-  <section><h2>Demo helper <span class="badge b-sim">Simulated</span></h2>
-    <p class="sub">There is no real shelf here. This button fills the boxes with what the simulated shelf really holds, standing in for you counting it.</p>
-    <button class="ghost" id="fill">Fill from the simulated shelf</button>
-  </section>
-</main>
-<script type="module" src="/rep.js"></script></body></html>
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Consign – Stock count</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin="anonymous" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin="anonymous" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0f5f4a" />
+  <link rel="stylesheet" href="/consign-ui.css" />
+  <link rel="stylesheet" href="/consign-app.css" />
+  <script src="/consign-ui.js" defer></script>
+</head>
+<body>
+  <div id="head"></div>
+  <main class="app-main" id="main">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Blind Stock Count</h1>
+        <p class="page-sub">Count what is physically on the shelf and enter it. This screen never shows what the books expect, so there is nothing to copy. If a count is short, pick why. A photo of the shelf is required: only its fingerprint (SHA-256) goes into the log, not the picture.</p>
+      </div>
+      <div class="row-wrap"><span class="badge badge-live">Co-signed by the shop owner</span></div>
+    </div>
+
+    <section class="card" style="margin-bottom:16px">
+      <div class="row-between noprint" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <div class="row-inline"><label for="bc">Scan or type a barcode</label><input class="input" id="bc" inputmode="numeric" style="width:180px"><button type="button" class="btn btn-sm" id="scan">Scan with camera</button></div>
+      </div>
+      <video id="vid" playsinline muted hidden style="margin-bottom:12px"></video>
+      <div class="msg" id="bmsg" hidden role="status" style="margin-bottom:12px"></div>
+      <div class="scroll"><table><thead><tr><th>Item</th><th class="n">Counted on the shelf</th><th>If short, why?</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="row-inline" style="margin-top:14px"><label>Shelf photo <input type="file" id="photo" accept="image/*" capture="environment"></label><span class="mono mono-break" id="hash"></span></div>
+      <div class="row-inline" style="margin-top:14px"><button type="button" class="btn-graphic" id="submit">Submit count</button></div>
+      <div class="msg" id="msg" hidden role="status" style="margin-top:12px"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">Demo helper <span class="badge badge-sim">Simulated</span></h2></div>
+      <p class="sub" style="margin-top:0">There is no real shelf here. This button fills the boxes with what the simulated shelf really holds, standing in for you counting it.</p>
+      <button type="button" class="btn" id="fill" style="margin-top:10px">Fill from the simulated shelf</button>
+    </section>
+  </main>
+  <div id="foot"></div>
+  <script type="module" src="/rep.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "Consign \u2014 Fiber Testnet MVP",
+  "short_name": "Consign",
+  "description": "Consignment inventory and per-sale settlement over a Fiber payment channel, with hash-chained logs, deterministic credit limits, and signed passports.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f4ef",
+  "theme_color": "#0f5f4a",
+  "icons": [
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

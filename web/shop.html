@@ -1,47 +1,214 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Consign – Shop till</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
-<body><div id="head"></div>
-<main>
-  <div class="card-head" style="flex-wrap:wrap">
-    <div><div class="eyebrow">Point of sale</div><h1 id="title">Shop till</h1></div>
-    <span class="chip chip-emerald tabular" id="floatchip" hidden></span>
-  </div>
-  <p class="sub pos-note">The shopkeeper sells from consigned stock and the customer pays cash. The shop then pays the distributor's wholesale price over Fiber. Nothing is logged, and unpaid stock does not move, until the node confirms that payment.</p>
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Consign – Shop till</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin="anonymous" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin="anonymous" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0f5f4a" />
+  <link rel="stylesheet" href="/consign-ui.css" />
+  <link rel="stylesheet" href="/consign-app.css" />
+  <script src="/consign-ui.js" defer></script>
+</head>
+<body>
+  <div id="head"></div>
 
-  <section id="modebox" hidden><h2>Which Fiber node pays?</h2>
-    <fieldset class="row" style="border:0;padding:0;margin:0">
-      <label><input type="radio" name="mode" value="demo"> <b>Demo shop</b>: instant. Its Fiber node runs on the server so you can try a sale now.</label>
-      <label><input type="radio" name="mode" value="own"> <b>My own browser shop</b>: a real Fiber node in this tab. One-time setup of about two minutes.</label>
-    </fieldset>
-  </section>
-  <div id="own"></div>
-  <div id="owner" class="grid" hidden></div>
-
-  <section id="opsbox" hidden><h2>Needs your signature</h2><p class="sub">Deliveries and counts only enter the shared log once you co-sign. If you do not, the distributor can finalize after the grace period and the entry is marked "shop did not sign".</p>
-    <div class="scroll"><table><tbody id="ops"></tbody></table></div></section>
-
-  <div class="pos-layout">
-    <div style="display:grid;gap:14px;min-width:0">
-      <section class="card card-pad noprint">
-        <div class="row" style="justify-content:space-between">
-          <div class="row"><label for="bc">Barcode</label><input id="bc" inputmode="numeric" style="width:180px" placeholder="type or scan, then Enter"><button class="ghost" id="scan">Scan with camera</button></div>
-          <div class="row"><label class="row" style="gap:8px;cursor:pointer" for="offline"><span>Simulate no signal</span><span class="switch emerald"><input type="checkbox" id="offline"><span class="switch-track"></span></span></label><span id="net" class="chip chip-emerald">Online</span></div>
-        </div>
-        <video id="vid" playsinline muted hidden style="margin-top:10px"></video>
-      </section>
-      <div class="sku-grid" id="grid" aria-label="Products"></div>
+  <main class="app-main" id="main">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title" id="title">Shop Till</h1>
+        <p class="page-sub">Ring a cash sale, keep the retail margin, settle wholesale over Fiber. Nothing is logged until the node confirms the payment.</p>
+      </div>
+      <div class="row-wrap">
+        <span class="badge badge-neutral tabular" id="float-badge" hidden>Channel float: <strong id="pos-channel-balance" style="margin-left:4px">—</strong></span>
+        <span class="badge badge-mock">[Mock: Customer Sale]</span>
+      </div>
     </div>
-    <aside class="pos-rail" id="rail" aria-live="polite"></aside>
-  </div>
 
-  <section id="qbox" hidden><h2>Sales waiting for signal</h2>
-    <p class="sub">These were rung up with no connection. They are not paid yet, so they change nothing in the books. They settle one by one when the connection is back. Limit: <span id="qcap"></span> units queued.</p>
-    <div class="scroll"><table><thead><tr><th>Item</th><th class="n">Units</th><th>State</th><th>Note</th></tr></thead><tbody id="queue"></tbody></table></div></section>
-  <section id="settle" hidden><h2>Missing stock to pay for</h2><p class="sub">The last count found units missing. You can pay in parts. Restocking stays frozen until all of it is paid.</p><div class="stack" id="settlebtns"></div></section>
-  <section id="retbox" hidden><h2>Return stock to the distributor</h2>
-    <div class="row"><label>Item <select id="rsku"></select></label><label>Units <input id="rqty" type="number" min="1" value="1" style="width:80px"></label><label>Reason <select id="rwhy"><option>expired</option><option>damaged</option><option>slow seller</option><option>other</option></select></label><button id="rgo" class="ghost">Propose return</button></div>
-    <p class="sub">The distributor co-signs before the stock leaves your unpaid total.</p></section>
-  <section><h2>Payments from this page</h2><div class="scroll"><table><thead><tr><th>Time</th><th>What</th><th class="n">Amount</th><th>Fiber payment hash</th><th>Result</th></tr></thead><tbody id="pays"><tr><td colspan="5" class="sub">Nothing paid from this page yet.</td></tr></tbody></table></div></section>
-  <div class="msg" id="smsg" hidden role="status"></div>
-</main>
-<script type="module" src="/shop.js"></script></body></html>
+    <!-- Which Fiber node pays (owner only) -->
+    <section class="card card-tight" id="modebox" style="margin-bottom:16px" hidden>
+      <div class="row-between" style="gap:12px;flex-wrap:wrap">
+        <div><strong style="font-size:14px">Which Fiber node pays?</strong>
+          <p class="list-meta">Demo shop: instant, its node runs on the server. My own browser shop: a real Fiber node in this tab, about two minutes of setup.</p></div>
+        <div class="seg-group" role="group" aria-label="Fiber node" id="mode-group">
+          <button type="button" data-mode="demo" aria-pressed="true">Demo shop</button>
+          <button type="button" data-mode="own" aria-pressed="false">My own browser shop</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collapsible 3-step Fiber channel setup -->
+    <section class="card card-tight" style="margin-bottom:16px">
+      <button type="button" class="accordion-toggle" id="setup-toggle" aria-expanded="true" aria-controls="setup-body">
+        <div class="row">
+          <strong style="font-size:14px">Fiber Channel Setup</strong>
+          <span class="badge badge-neutral" id="setup-overall-badge">3 steps</span>
+        </div>
+        <span class="list-meta" id="setup-chevron">Hide</span>
+      </button>
+
+      <div id="setup-body">
+        <div class="setup-steps">
+          <div class="setup-step" id="step-node" data-state="active">
+            <div class="row"><span class="step-num">1</span><strong style="font-size:13.5px">Start browser node</strong></div>
+            <p class="list-meta" id="step-node-status">Requires cross-origin isolation.</p>
+            <button type="button" class="btn btn-sm" id="btn-start-node">Start Node</button>
+          </div>
+
+          <div class="setup-step" id="step-fund" data-state="idle">
+            <div class="row"><span class="step-num">2</span><strong style="font-size:13.5px">Fund test wallet</strong></div>
+            <p class="list-meta" id="step-fund-status">Claim testnet CKB from the faucet.</p>
+            <div class="row-wrap">
+              <a href="https://faucet.nervos.org" target="_blank" rel="noopener noreferrer" class="btn btn-sm" id="btn-faucet-link">Open Faucet</a>
+              <button type="button" class="btn btn-sm" id="btn-faucet-claim">Claim for me</button>
+            </div>
+          </div>
+
+          <div class="setup-step" id="step-channel" data-state="idle">
+            <div class="row"><span class="step-num">3</span><strong style="font-size:13.5px">Open 500 CKB channel</strong></div>
+            <p class="list-meta" id="step-channel-status">Takes about 2 minutes to confirm.</p>
+            <button type="button" class="btn btn-sm" id="btn-open-channel">Open Channel</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Owner cards -->
+    <section class="grid-3" id="owner" hidden></section>
+
+    <!-- Needs the owner's signature -->
+    <section class="card" id="opsbox" style="margin-bottom:16px" hidden>
+      <div class="card-header"><div><h2 class="card-title">Needs your signature</h2><p class="list-meta">Deliveries and counts only enter the shared log once you co-sign. If you do not, the distributor can finalize after the grace period and the entry is marked “shop did not sign”.</p></div></div>
+      <div class="scroll"><table><tbody id="ops"></tbody></table></div>
+    </section>
+
+    <!-- POS layout -->
+    <section class="pos-layout">
+      <div class="card">
+        <div class="card-header">
+          <div><h2 class="card-title">Select Item</h2><span class="list-meta">Tap a card to load the checkout</span></div>
+          <span class="badge badge-neutral" id="net">Online</span>
+        </div>
+        <div class="row-between noprint" style="gap:10px;flex-wrap:wrap;margin-bottom:14px">
+          <div class="row-inline"><label for="bc">Barcode</label><input class="input" id="bc" inputmode="numeric" style="width:170px" placeholder="type or scan, Enter"><button type="button" class="btn btn-sm" id="scan">Scan with camera</button></div>
+          <label class="row-inline" for="offline" style="cursor:pointer"><span class="list-meta">Simulate no signal <span class="badge badge-demo">Demo</span></span><span class="switch"><input type="checkbox" id="offline"><span class="switch-track"></span></span></label>
+        </div>
+        <video id="vid" playsinline muted hidden style="margin-bottom:12px"></video>
+        <div class="sku-grid" id="sku-grid"><div class="empty-state" style="grid-column:1 / -1">Loading…</div></div>
+      </div>
+
+      <div class="stack-md">
+        <!-- Checkout -->
+        <div class="card stack-md">
+          <div class="card-header" style="margin-bottom:0">
+            <h2 class="card-title">Checkout</h2>
+            <span class="badge badge-live">Direct Fiber Pay</span>
+          </div>
+
+          <div class="row-between list-row">
+            <div class="row">
+              <div class="sku-thumb" id="checkout-sku-art"></div>
+              <div>
+                <div class="list-title" id="checkout-sku-name">Select an item</div>
+                <div class="list-meta tabular" id="checkout-unit-price">Retail: —</div>
+              </div>
+            </div>
+            <div class="qty-stepper" aria-label="Quantity">
+              <button type="button" id="qty-minus" aria-label="Decrease quantity">−</button>
+              <span class="tabular" id="checkout-qty">1</span>
+              <button type="button" id="qty-plus" aria-label="Increase quantity">+</button>
+            </div>
+          </div>
+
+          <div class="stack-sm tabular" style="font-size:13.5px">
+            <div class="row-between"><span style="color:var(--text-secondary)">Customer pays (cash, simulated)</span><strong id="checkout-retail-total">—</strong></div>
+            <div class="row-between" data-owner><span style="color:var(--text-secondary)">Shop keeps (margin metric)</span><strong style="color:var(--accent)" id="checkout-margin-total">—</strong></div>
+            <div class="row-between" data-owner style="padding-top:8px;border-top:1px solid var(--border);font-size:15.5px"><strong>Pay wholesale via Fiber</strong><strong id="checkout-wholesale-total">—</strong></div>
+          </div>
+
+          <div class="pos-error" id="pos-error" hidden></div>
+
+          <button type="button" class="btn-graphic btn-block" id="btn-pay-sale">
+            <span id="btn-pay-spinner" class="spinner" hidden></span>
+            <span id="btn-pay-label">Record Sale &amp; Pay Wholesale</span>
+          </button>
+          <p class="list-meta" id="pay-note">The shop's node pays the distributor over a real Fiber channel.</p>
+        </div>
+
+        <!-- Receipt -->
+        <div class="receipt" id="pos-receipt" hidden>
+          <div class="row-between">
+            <div class="row">
+              <span class="receipt-check" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>
+              <div>
+                <strong style="font-size:14.5px;display:block" id="receipt-title">Sale Settled on Fiber</strong>
+                <span class="list-meta" id="receipt-timestamp">Confirmed &amp; logged</span>
+              </div>
+            </div>
+            <span class="badge badge-live" id="receipt-badge">Verified</span>
+          </div>
+
+          <div class="receipt-divider"></div>
+
+          <div class="stack-sm tabular" style="font-size:13px">
+            <div class="row-between"><span style="color:var(--text-secondary)">Item</span><strong id="receipt-item">—</strong></div>
+            <div class="row-between"><span style="color:var(--text-secondary)">Quantity</span><strong id="receipt-qty">—</strong></div>
+            <div class="row-between"><span style="color:var(--text-secondary)" id="receipt-amount-label">Wholesale paid</span><strong id="receipt-amount">—</strong></div>
+            <div class="row-between"><span style="color:var(--text-secondary)">Remaining channel float</span><strong id="receipt-balance">—</strong></div>
+          </div>
+
+          <div class="receipt-divider"></div>
+
+          <div class="stack-sm" id="receipt-hash-box">
+            <span class="list-meta">Fiber payment_hash</span>
+            <div class="row-between" style="gap:8px">
+              <span class="hash-chip" style="flex:1;min-width:0"><span class="truncate" id="receipt-hash">—</span></span>
+              <button type="button" class="btn btn-sm" id="receipt-copy-hash" data-copy="">Copy</button>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-block" id="receipt-new-sale" style="margin-top:12px">New Sale</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="qbox" style="margin-top:16px" hidden>
+      <div class="card-header"><div><h2 class="card-title">Sales waiting for signal</h2><p class="list-meta">Rung up with no connection. They are not paid yet, so they change nothing in the books. They settle one by one when the connection is back. Limit: <span id="qcap"></span> units queued.</p></div></div>
+      <div class="scroll"><table><thead><tr><th>Item</th><th class="n">Units</th><th>State</th><th>Note</th></tr></thead><tbody id="queue"></tbody></table></div>
+    </section>
+
+    <section class="card" id="settle" style="margin-top:16px" hidden>
+      <div class="card-header"><div><h2 class="card-title">Missing stock to pay for</h2><p class="list-meta">The last count found units missing. You can pay in parts. Restocking stays frozen until all of it is paid.</p></div></div>
+      <div class="stack-md" id="settlebtns"></div>
+    </section>
+
+    <section class="card" id="retbox" style="margin-top:16px" hidden>
+      <div class="card-header"><div><h2 class="card-title">Return stock to the distributor</h2><p class="list-meta">The distributor co-signs before the stock leaves your unpaid total.</p></div></div>
+      <div class="row-inline">
+        <label>Item <select class="select" id="rsku"></select></label>
+        <label>Units <input class="input" id="rqty" type="number" min="1" value="1" style="width:80px"></label>
+        <label>Reason <select class="select" id="rwhy"><option>expired</option><option>damaged</option><option>slow seller</option></select></label>
+        <button type="button" class="btn" id="rgo">Propose return</button>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:16px">
+      <div class="card-header"><h2 class="card-title">Payments from this page</h2></div>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>What</th><th class="n">Amount</th><th>Fiber payment hash</th><th>Result</th></tr></thead><tbody id="pays"><tr><td colspan="5" class="list-meta">Nothing paid from this page yet.</td></tr></tbody></table></div>
+    </section>
+
+    <div class="legend-strip" style="margin-top:16px">
+      <strong>Rolling micro-float:</strong>
+      The shop keeps retail margin locally and holds only a small working float in the Fiber channel instead of prepaying all of its shelf stock.
+    </div>
+  </main>
+
+  <div id="foot"></div>
+  <script type="module" src="/shop.js"></script>
+</body>
+</html>
