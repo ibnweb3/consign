@@ -3,8 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node server.mjs" },
+  "scripts": {
+    "start": "node server.mjs"
+  },
   "dependencies": {
+    "@biscuit-auth/biscuit-wasm": "^0.7.0",
     "@ckb-ccc/core": "^1.25.0",
     "@nervosnetwork/fiber-js": "0.10.1",
     "vite": "^8.4.4",

@@ -185,3 +185,18 @@ test("history anchored on CKB testnet matches the log, and an edited log does no
   const { entryHash } = await import("./ledger.mjs");
   assert.notEqual(entryHash(edited[3]), edited[3].hash);
 });
+
+test("a second distributor has its own node: sale lands on B's node and B pays the funder from its own channel", async () => {
+  await ok("adminB", "POST", "/api/onboard", { shop: "shop2" });
+  const LB = "B__shop2";
+  const op = (await ok("adminB", "POST", `/api/restock?l=${LB}`, { sku: "BISCUIT-PACK", qty: 3 })).op;
+  await ok("owner2", "POST", `/api/ops/ack?l=${LB}`, { id: op.id });
+  const st = await ok("owner2", "GET", `/api/state?l=${LB}`);
+  assert.equal(st.score.tier, "Probation"); assert.equal(st.score.limit, 40);
+  const over = await call("adminB", "POST", `/api/restock?l=${LB}`, { sku: "SOAP-BAR", qty: 5 });
+  assert.equal(over.status, 409, "probation limit (40 tu) stops a larger order");
+  const sale = await ok("owner2", "POST", `/api/demo-sale?l=${LB}`, { kind: "sale", sku: "BISCUIT-PACK", qty: 1 });
+  let paid = false;
+  for (let i = 0; i < 30 && !paid; i++) { const p = await ok("funder1", "GET", "/api/portfolio"); paid = p.outbox.some((o) => o.sale_payment_hash === sale.payment_hash && o.state === "PAID" && o.ledger === LB); if (!paid) await sleep(1000); }
+  assert.ok(paid, "distributor B paid the funder over its own channel");
+});

@@ -7,11 +7,16 @@ export const NODES = {
   shop: { name: "Demo shop node", rpc: process.env.DEMO_SHOP_RPC || "http://127.0.0.1:8257" },
   funder: { name: "Funder node", rpc: process.env.FUNDER_RPC || "http://127.0.0.1:8267" },
 };
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+let FILE_TOKENS = {};
+try { FILE_TOKENS = JSON.parse(fs.readFileSync(path.join(process.env.CONSIGN_DATA || path.join(path.dirname(fileURLToPath(import.meta.url)), "data"), "biscuit-tokens.json"), "utf8")).tokens; } catch { /* auth not set up: nodes then run without it */ }
 let rpcId = 1;
 export async function rpc(node, method, params = {}, timeoutMs = 20000) {
   const n = NODES[node];
   if (!n) throw new Error(`unknown node ${node}`);
-  const token = process.env[`FIBER_TOKEN_${node.toUpperCase()}`];
+  const token = process.env[`FIBER_TOKEN_${node.toUpperCase()}`] || FILE_TOKENS[node];
   const r = await fetch(n.rpc, {
     method: "POST", signal: AbortSignal.timeout(timeoutMs),
     headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
