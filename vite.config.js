@@ -5,6 +5,7 @@ export default {
   root: path.join(here, "web"),
   optimizeDeps: { exclude: ["@nervosnetwork/fiber-js"] },
   worker: { format: "es" },
+  server: { allowedHosts: true, hmr: false },
   build: { rollupOptions: { input: {
     index: path.join(here, "web/index.html"),
     shop: path.join(here, "web/shop.html"),

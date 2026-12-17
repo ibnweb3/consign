@@ -45,7 +45,7 @@ async function showPassport(p) {
     <div class="msg ${d && c ? "ok" : "bad"}">${sigLine("Distributor", d)}<br>${sigLine("Consign", c)}<br>Log head ${anchored ? "matches the live log ✓" : "differs from the live log (log has grown since issue)"}</div>
     <div class="grid" style="margin-top:10px"><div class="card"><h3>Score</h3><div class="big">${b.score}</div><p class="sub">${b.tier} tier, limit ${b.limit_tu} tu${b.tier_capped_by_open_variance ? " (capped: missing stock unsettled)" : ""}</p></div>
     <div class="card"><h3>Evidence</h3><p>${b.real_sale_entries} real Fiber sale(s)<br>${b.mock_sale_entries} <span class="badge b-mock">Mock: Seed History</span> sale entries<br>${b.chain.length} log entries</p></div></div>
-    <h3 style="margin-top:12px">Payment hashes (real)</h3><p class="mono">${b.fiber_payment_hashes.length ? b.fiber_payment_hashes.map(esc).join("<br>") : "None yet."}</p>
+    <h3 style="margin-top:12px">Payment hashes (real sales and settlements)</h3><p class="mono">${b.fiber_payment_hashes.length ? b.fiber_payment_hashes.map(esc).join("<br>") : "None yet."}</p>
     <h3>Read this before trusting it</h3><ul>${b.caveats.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   passportJson = JSON.stringify(p, null, 2);
   $("#dl").disabled = false;

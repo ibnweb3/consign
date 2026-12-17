@@ -68,7 +68,7 @@ export function derive(log) {
       s.variance += p.missing_units; s.open += p.missing_units; varianceUnitsTotal += p.missing_units; openVariance += p.missing_units;
     }
     if (e.event_type === "VARIANCE_SETTLED" && s) {
-      s.sold += p.settled_units; s.written_off += p.settled_units; s.open -= p.settled_units; openVariance -= p.settled_units;
+      s.sold += p.settled_units; s.written_off += p.settled_units; s.open -= p.settled_units; openVariance -= p.settled_units; realHashes.push(p.fiber_payment_hash);
     }
   }
   let exposure = 0, delivered = 0, sold = 0;
