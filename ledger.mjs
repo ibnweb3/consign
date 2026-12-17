@@ -88,12 +88,12 @@ export function verifyProof(leaf, proof, root) {
 }
 
 // Money split of one wholesale payment, integer maths only.
-export function split(wholesale) {
-  const funder = Math.round((wholesale * FUNDER_PCT) / 100);
+export function split(wholesale, pct = FUNDER_PCT) {
+  const funder = Math.round((wholesale * pct) / 100);
   return { distributor_share: wholesale - funder, funder_repayment: funder };
 }
-export const advanceOf = (value) => Math.round((value * FUNDER_PCT) / 100);
-export const toleranceCap = (deliveredUnits) => Math.max(1, Math.floor((deliveredUnits * TOLERANCE_PCT) / 100));
+export const advanceOf = (value, pct = FUNDER_PCT) => Math.round((value * pct) / 100);
+export const toleranceCap = (deliveredUnits, pct = TOLERANCE_PCT) => Math.max(1, Math.floor((deliveredUnits * pct) / 100));
 
 const DAY = 86_400_000;
 const weight = (ts, now) => Math.pow(0.5, Math.max(0, now - Date.parse(ts)) / DAY / HALF_LIFE_DAYS);
@@ -106,6 +106,7 @@ export function derive(log, now = Date.now()) {
   let realSales = 0, mockSales = 0, cleanCounts = 0, countsTotal = 0, openVariance = 0;
   let settledValue = 0, varianceUnitsTotal = 0, varianceEvents = 0, cleanStreak = 0, imported = null;
   let wDelivered = 0, wSold = 0, wVar = 0;
+  let settings = { funder_pct: FUNDER_PCT, tolerance_pct: TOLERANCE_PCT };
   const realHashes = [], batches = [], salesByDay = {}, owedFunder = {}, funderPaid = {};
   const fifo = Object.fromEntries(Object.keys(CATALOG).map((k) => [k, []]));
   const latencies = []; // {days, units}
@@ -145,8 +146,9 @@ export function derive(log, now = Date.now()) {
     if (e.event_type === "VARIANCE_SETTLED" && s) {
       s.sold += p.settled_units; s.written_off += p.settled_units; s.open -= p.settled_units; openVariance -= p.settled_units;
       consume(p.sku, p.settled_units, e.timestamp); realHashes.push(p.fiber_payment_hash);
-      owedFunder[p.fiber_payment_hash] = split(p.wholesale_amount).funder_repayment;
+      owedFunder[p.fiber_payment_hash] = p.funder_repayment ?? split(p.wholesale_amount, settings.funder_pct).funder_repayment;
     }
+    if (e.event_type === "SETTINGS") settings = { funder_pct: p.funder_pct, tolerance_pct: p.tolerance_pct };
     if (e.event_type === "FUNDER_PAID") funderPaid[p.sale_payment_hash] = p;
     if (e.event_type === "PASSPORT_ACCEPTED") imported = p;
   }
@@ -163,7 +165,7 @@ export function derive(log, now = Date.now()) {
   const owed = Object.entries(owedFunder).filter(([h]) => !funderPaid[h]).map(([h, amount]) => ({ sale_payment_hash: h, amount }));
   return { sku, exposure, delivered, sold, realSales, mockSales, cleanCounts, countsTotal, cleanStreak,
     openVariance, settledValue, varianceUnitsTotal, varianceEvents, realHashes, batches, salesByDay,
-    wDelivered, wSold, wVar, medianDays: Math.round(medianDays * 100) / 100, imported, owed,
+    wDelivered, wSold, wVar, settings, medianDays: Math.round(medianDays * 100) / 100, imported, owed,
     funderPaidCount: Object.keys(funderPaid).length };
 }
 
@@ -201,7 +203,7 @@ export function score(d) {
       { name: "Payment velocity", weight: 40, points: round1(velocity),
         how: `${Math.round(d.wSold * 10) / 10} of ${Math.round(d.wDelivered * 10) / 10} recency-weighted units paid (${pct(ratio)}). Median ${d.medianDays} day(s) from delivery to payment${slow < 1 ? `, slow so the part is trimmed to ${pct(slow)}` : ""}. Full marks at 100% paid.` },
       { name: "Stock accuracy", weight: 40, points: round1(accuracy),
-        how: `${d.varianceUnitsTotal} unit(s) missing beyond tolerance (${pct(varianceRate)} recency-weighted). Every 1% missing costs 4 points; 10% or more scores zero. Damaged or expired stock inside the ${TOLERANCE_PCT}% band is not counted.` },
+        how: `${d.varianceUnitsTotal} unit(s) missing beyond tolerance (${pct(varianceRate)} recency-weighted). Every 1% missing costs 4 points; 10% or more scores zero. Damaged or expired stock inside the ${d.settings.tolerance_pct}% band is not counted.` },
       { name: "Tenure and volume", weight: 20, points: round1(tenure),
         how: `${d.cleanCounts} clean stock count(s) (10 points at 6) and ${d.settledValue} tu settled (10 points at 2000 tu).` },
     ],
@@ -235,20 +237,22 @@ export const ACCOUNTS = {
   SHRINK: "Tolerated Shrinkage (expense)",
 };
 export function journal(log) {
+  let pct = FUNDER_PCT;
   const rows = [];
   const post = (e, memo, lines) => rows.push({ index: e.index, event: e.event_type, memo, mock: !!e.payload.is_mock, lines });
   for (const e of log) {
     const p = e.payload;
+    if (e.event_type === "SETTINGS") pct = p.funder_pct;
     if (e.event_type === "RESTOCK") {
       post(e, "Stock sent on consignment", [{ acct: "INVENTORY", dr: p.wholesale_value }, { acct: "STOCK", cr: p.wholesale_value }]);
-      const adv = p.funder_advance ?? advanceOf(p.wholesale_value);
+      const adv = p.funder_advance ?? advanceOf(p.wholesale_value, pct);
       post(e, "Funder working-capital advance", [{ acct: "FLOAT", dr: adv }, { acct: "FUNDER", cr: adv }]);
     } else if (e.event_type === "SALE") {
       post(e, "Wholesale paid on sale", [{ acct: "FLOAT", dr: p.wholesale_amount }, { acct: "INVENTORY", cr: p.wholesale_amount }]);
       post(e, "Funder repayment due", [{ acct: "FUNDER", dr: p.funder_repayment }, { acct: "FLOAT", cr: p.funder_repayment }]);
     } else if (e.event_type === "VARIANCE_SETTLED") {
       post(e, "Missing stock paid for", [{ acct: "FLOAT", dr: p.wholesale_amount }, { acct: "INVENTORY", cr: p.wholesale_amount }]);
-      const f = split(p.wholesale_amount).funder_repayment;
+      const f = p.funder_repayment ?? split(p.wholesale_amount, pct).funder_repayment;
       post(e, "Funder repayment due", [{ acct: "FUNDER", dr: f }, { acct: "FLOAT", cr: f }]);
     } else if (e.event_type === "RETURN") {
       const v = p.qty * CATALOG[p.sku].wholesale;

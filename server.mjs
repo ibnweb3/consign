@@ -63,10 +63,10 @@ const signWith = (who, text) => crypto.sign(null, Buffer.from(text), crypto.crea
 
 // ---------- ledgers ----------
 const MOCK_HASH = "MOCK-SEED-HISTORY";
-function saleBody(sku, qty, hash, isMock, extra = {}) {
+function saleBody(sku, qty, hash, isMock, extra = {}, pct = FUNDER_PCT) {
   const c = CATALOG[sku], wholesale = qty * c.wholesale;
   return { sku, qty, retail_price: c.retail, wholesale_amount: wholesale, shop_margin: qty * (c.retail - c.wholesale),
-    ...split(wholesale), fiber_payment_hash: hash, is_simulated_split: !!isMock, is_mock: !!isMock, ...extra };
+    ...split(wholesale, pct), funder_pct: pct, fiber_payment_hash: hash, is_simulated_split: !!isMock, is_mock: !!isMock, ...extra };
 }
 function seedLog() {
   const l = []; const t0 = Date.parse(new Date(Date.now() - 6 * DAY).toISOString().slice(0, 10) + "T09:00:00Z"); let step = 0;
@@ -217,9 +217,9 @@ const confirmPayment = (hash) => locked(async () => {
       p.done = true; reconcile.push({ payment_hash: hash, ledger: L.id, reason: "Paid after stock fell below the order.", at: new Date().toISOString(), order_id: p.order_id }); saveAll();
       throw httpErr(409, "Paid, but stock changed in the meantime. Parked for reconciliation, nothing lost.");
     }
-    e = append(L.log, "SALE", saleBody(p.sku, p.qty, hash, false, { order_id: p.order_id, preimage_proof: p.preimage }));
+    e = append(L.log, "SALE", saleBody(p.sku, p.qty, hash, false, { order_id: p.order_id, preimage_proof: p.preimage }, d.settings.funder_pct));
   } else {
-    e = append(L.log, "VARIANCE_SETTLED", { sku: p.sku, settled_units: p.qty, wholesale_amount: p.amountTu, fiber_payment_hash: hash, order_id: p.order_id, preimage_proof: p.preimage });
+    e = append(L.log, "VARIANCE_SETTLED", { sku: p.sku, settled_units: p.qty, wholesale_amount: p.amountTu, funder_repayment: split(p.amountTu, d.settings.funder_pct).funder_repayment, fiber_payment_hash: hash, order_id: p.order_id, preimage_proof: p.preimage });
   }
   p.done = true; persistLedger(L); saveAll(); checkInvariantsNow(L);
   kickPayouts();
@@ -311,7 +311,7 @@ function proposeRestock(L, user, { sku, qty, batch, expiry }) {
   const chk = restockCheck(d, sc, sku, qty, other);
   if (!chk.ok) throw httpErr(409, chk.reason);
   if (expiry && !/^\d{4}-\d{2}-\d{2}$/.test(expiry)) throw httpErr(400, "Expiry must look like 2027-03-31.");
-  const fields = { sku, qty, wholesale_value: chk.order, funder_advance: advanceOf(chk.order), is_simulated_split: true,
+  const fields = { sku, qty, wholesale_value: chk.order, funder_advance: advanceOf(chk.order, d.settings.funder_pct), is_simulated_split: true,
     batch: String(batch || `B${Date.now().toString(36).toUpperCase()}`).slice(0, 24), expiry: expiry || null };
   const id = newOpId();
   const digest = digestOf("RESTOCK", fields);
@@ -371,7 +371,7 @@ function applyOp(L, op, { unsignedByShop = false } = {}) {
     const d0 = derive(L.log);
     for (const r of op.rows.filter((r) => r.missing > 0)) {
       let tolerated = 0;
-      if (r.class === "DAMAGED" || r.class === "EXPIRED") tolerated = Math.min(r.missing, Math.max(0, toleranceCap(d0.sku[r.sku].delivered) - d0.sku[r.sku].tolerated));
+      if (r.class === "DAMAGED" || r.class === "EXPIRED") tolerated = Math.min(r.missing, Math.max(0, toleranceCap(d0.sku[r.sku].delivered, d0.settings.tolerance_pct) - d0.sku[r.sku].tolerated));
       for (const [units, tol] of [[tolerated, true], [r.missing - tolerated, false]]) {
         if (!units) continue;
         const f = { sku: r.sku, expected: r.expected, counted: r.counted, missing_units: units, class: r.class, tolerated: tol, value_at_wholesale: units * CATALOG[r.sku].wholesale, count_digest: op.sigs.distributor ? digestOf("STOCK_COUNT", op.fields) : null };
@@ -515,8 +515,8 @@ async function state(L, user) {
   const chInfo = await channelInfo(L.dist);
   const myOps = Object.values(ops).filter((o) => o.ledger === L.id && ["WAITING_SHOP", "WAITING_DISTRIBUTOR"].includes(o.status));
   return { ...base, unit_note: `1 ${ASSET.symbol} = ${ASSET.note}. No real value.`,
-    exposure: d.exposure, other_exposure: other, score: sc, tiers: TIERS, funder_pct: FUNDER_PCT, tolerance_pct: TOLERANCE_PCT,
-    funder_outstanding: Math.round(d.exposure * FUNDER_PCT / 100), owed_to_funder: d.owed.reduce((a, o) => a + o.amount, 0), owed_count: d.owed.length, funder_paid_count: d.funderPaidCount,
+    exposure: d.exposure, other_exposure: other, score: sc, tiers: TIERS, funder_pct: d.settings.funder_pct, tolerance_pct: d.settings.tolerance_pct,
+    funder_outstanding: Math.round(d.exposure * d.settings.funder_pct / 100), owed_to_funder: d.owed.reduce((a, o) => a + o.amount, 0), owed_count: d.owed.length, funder_paid_count: d.funderPaidCount,
     open_variance: d.openVariance, real_sales: d.realSales, mock_sales: d.mockSales, imported: d.imported,
     chain: chainRes, channel: chInfo, restock_frozen: d.openVariance > 0,
     invariants: { ok: inv.ok, checks: inv.checks }, anomaly: anomaly(d),
@@ -614,6 +614,16 @@ const routes = {
     return { entries: applyOp(L, op, { unsignedByShop: true }) };
   })),
   // demo controls (distributor admin only)
+  "POST /api/settings": R(ADMIN, (ctx) => locked(async () => {
+    const L = scopeLedger(ctx.user, ctx.L), f = ctx.body.funder_pct, t = ctx.body.tolerance_pct;
+    if (!Number.isInteger(f) || f < 0 || f > 90) throw httpErr(400, "Funder share must be a whole number from 0 to 90.");
+    if (!Number.isInteger(t) || t < 0 || t > 10) throw httpErr(400, "Spoilage tolerance must be a whole number from 0 to 10.");
+    const cur = derive(L.log).settings;
+    if (cur.funder_pct === f && cur.tolerance_pct === t) throw httpErr(409, "Those are already the current settings.");
+    const fields = { funder_pct: f, tolerance_pct: t, previous: cur, applies_to: "future sales, restocks and counts only", set_by: ctx.user.id };
+    const e = append(L.log, "SETTINGS", withSigs("SETTINGS", fields, { distributor: sign(`dist:${L.dist}`, digestOf("SETTINGS", fields)), shop: null }));
+    persistLedger(L); saveAll(); return { event: e };
+  })),
   "POST /api/sim/shrink": R(ADMIN, async ({ user, L, body }) => {
     L = scopeLedger(user, L); const d = derive(L.log);
     if (!CATALOG[body.sku]) throw httpErr(400, "Unknown item.");

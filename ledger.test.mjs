@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { append, verifyChain, derive, score, restockCheck, split, CATALOG, TIERS, invariants, journal, merkleRoot, merkleProof, verifyProof, toleranceCap, anomaly } from "./ledger.mjs";
+import { append, verifyChain, derive, score, restockCheck, split, CATALOG, TIERS, invariants, journal, advanceOf, merkleRoot, merkleProof, verifyProof, toleranceCap, anomaly } from "./ledger.mjs";
 
 const sale = (sku, qty, hash = "0xabc", mock = false) => ({
   sku, qty, wholesale_amount: qty * CATALOG[sku].wholesale, ...split(qty * CATALOG[sku].wholesale),
@@ -160,4 +160,18 @@ test("velocity anomaly flags a dead day", () => {
   const log = base();
   for (const day of ["2026-11-30", "2026-12-07"]) append(log, "SALE", sale("WATER-500ML", 6, "0x" + day), day + "T10:00:00Z");
   assert.equal(anomaly(derive(log, now), now).flag, true);
+});
+
+test("the funder share is a setting: it changes future payouts, never past ones", () => {
+  const log = withCleanHistory();
+  assert.equal(derive(log).settings.funder_pct, 30);
+  append(log, "SETTINGS", { funder_pct: 50, tolerance_pct: 4, previous: { funder_pct: 30, tolerance_pct: 2 } });
+  const d = derive(log);
+  assert.equal(d.settings.funder_pct, 50); assert.equal(d.settings.tolerance_pct, 4);
+  assert.equal(split(8, 50).funder_repayment, 4); assert.equal(split(8).funder_repayment, 2);
+  assert.equal(advanceOf(100, 50), 50);
+  log.push; append(log, "VARIANCE", { sku: "WATER-500ML", missing_units: 1, class: "SHORT" });
+  append(log, "VARIANCE_SETTLED", { sku: "WATER-500ML", settled_units: 1, wholesale_amount: 8, funder_repayment: 4, fiber_payment_hash: "0xset" });
+  assert.equal(derive(log).owed.find((o) => o.sale_payment_hash === "0xset").amount, 4);
+  assert.ok(invariants(log).ok);
 });

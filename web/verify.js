@@ -47,7 +47,7 @@ async function checkChain() {
     const d = await verifySig(signed.distributor.pub, digest, signed.distributor.sig);
     const s = signed.shop ? await verifySig(signed.shop.pub, digest, signed.shop.sig) : null;
     if (d === null) { skipped = true; continue; }
-    if (!d || (signed.shop && !s)) badSig++; else if (!signed.shop) unsigned++; else good++;
+    if (!d || (signed.shop && !s)) badSig++; else if (!signed.shop) { if (type !== "SETTINGS") unsigned++; else good++; } else good++;
   }
   const box = $("#sigs"); box.hidden = false;
   box.className = `msg ${badSig ? "bad" : "ok"}`;

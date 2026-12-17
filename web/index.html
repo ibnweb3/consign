@@ -14,6 +14,13 @@
   <section id="opsbox" hidden><h2>Waiting for a co-signature</h2><p class="sub">Restocks, counts and returns need both the distributor and the shop to sign before they enter the log.</p>
     <div class="scroll"><table><thead><tr><th>What</th><th>Signed so far</th><th></th></tr></thead><tbody id="ops"></tbody></table></div><div class="msg" id="omsg" hidden role="status"></div></section>
 
+  <section><h2>Rates for this shop</h2>
+    <p class="sub">Set by the distributor and written into the log as a signed entry. A change applies to future sales, restocks and counts only; past sales keep the rate they were made under.</p>
+    <div class="row"><label>Funder share of each wholesale payment (%) <input id="fpct" type="number" min="0" max="90" step="1" style="width:80px"></label>
+      <label>Spoilage tolerance for damaged or expired stock (% of delivered) <input id="tpct" type="number" min="0" max="10" step="1" style="width:80px"></label>
+      <button id="setsave">Save rates</button></div><div class="msg" id="setmsg" hidden role="status"></div>
+  </section>
+
   <section><h2>How the score is built</h2>
     <div class="scroll"><table><thead><tr><th>Part</th><th class="n">Weight</th><th class="n">Points</th><th>From the log</th></tr></thead><tbody id="parts"></tbody></table></div>
     <p class="sub" id="tiers"></p><div id="notes"></div>

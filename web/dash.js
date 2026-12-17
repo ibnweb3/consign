@@ -13,6 +13,7 @@ const what = (e) => {
     case "STOCK_COUNT": return p.variance_units === 0 ? "Shelf counted, nothing missing" : `Shelf counted blind, ${p.variance_units} unit(s) missing`;
     case "VARIANCE": return `${p.missing_units} × ${esc(p.sku)} missing: ${esc(p.class || "")}${p.tolerated ? " (inside the spoilage band, absorbed)" : ""}, ${p.value_at_wholesale} tu`;
     case "VARIANCE_SETTLED": return `${p.settled_units} × ${esc(p.sku)} paid for, ${p.wholesale_amount} tu`;
+    case "SETTINGS": return `Rates changed: funder ${p.previous.funder_pct}% to ${p.funder_pct}%, spoilage tolerance ${p.previous.tolerance_pct}% to ${p.tolerance_pct}%`;
     case "FUNDER_PAID": return `Funder share ${p.amount} tu paid over Fiber`;
     case "PASSPORT_ACCEPTED": return `Passport from ${esc(p.from_distributor)} accepted (#${p.passport_seq}, claimed ${esc(p.tier_claimed)})`;
     default: return "";
@@ -30,6 +31,7 @@ async function start() {
   async function refresh() {
     const [s, { log }, ob] = await Promise.all([api("/api/state"), api(`/api/log?l=${getLedger()}`), api("/api/portfolio")]);
     const [ex, an] = await Promise.all([api(`/api/exposure?shop=${s.shop.id}`), api(`/api/anchors?l=${getLedger()}`)]);
+    if (document.activeElement !== $("#fpct") && document.activeElement !== $("#tpct")) { $("#fpct").value = s.funder_pct; $("#tpct").value = s.tolerance_pct; }
     $("#title").textContent = `${s.dist.name}: ${s.shop.name}`;
     $("#score").textContent = s.score.total;
     $("#tier").textContent = `${s.score.tier} tier${s.score.capped ? " (capped by missing stock)" : ""}`;
@@ -69,6 +71,7 @@ async function start() {
     if (b.dataset.final) act(() => api("/api/ops/finalize", { id: b.dataset.final }), $("#omsg"), "Logged without the shop's signature, and marked that way.");
     if (b.dataset.rej) act(() => api("/api/ops/reject", { id: b.dataset.rej }), $("#omsg"), "Rejected.");
   });
+  $("#setsave").onclick = () => act(() => api("/api/settings", { funder_pct: Number($("#fpct").value), tolerance_pct: Number($("#tpct").value) }), $("#setmsg"), "Saved and logged. Future sales use the new rates.");
   $("#shrink").onclick = () => act(async () => { const r = await api("/api/sim/shrink", { sku: $("#ssku").value, qty: Number($("#sqty").value) }); say($("#cmsg"), `Simulated: the shop sold ${r.simulated_lost} unit(s) off the books. Nothing in the system shows it until the rep counts.`); }, $("#cmsg"));
   $("#chal").onclick = () => act(async () => { const r = await api("/api/challenge", {}); $("#nonce").textContent = r.nonce; }, $("#pmsg"));
   $("#ppgo").onclick = () => act(async () => {

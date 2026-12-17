@@ -200,3 +200,21 @@ test("a second distributor has its own node: sale lands on B's node and B pays t
   for (let i = 0; i < 30 && !paid; i++) { const p = await ok("funder1", "GET", "/api/portfolio"); paid = p.outbox.some((o) => o.sale_payment_hash === sale.payment_hash && o.state === "PAID" && o.ledger === LB); if (!paid) await sleep(1000); }
   assert.ok(paid, "distributor B paid the funder over its own channel");
 });
+
+test("the funder share is an input: a new rate applies to the next sale and the payout follows it", async () => {
+  await ok("adminA", "POST", "/api/sim/reset", {}); tokens.adminA = (await ok(null, "POST", "/api/login", { id: "adminA", pw: "consign-demo" })).token;
+  assert.equal((await call("adminA", "POST", `/api/settings?l=${L1}`, { funder_pct: 95, tolerance_pct: 2 })).status, 400, "out-of-range rate refused");
+  assert.equal((await call("owner1", "POST", `/api/settings?l=${L1}`, { funder_pct: 50, tolerance_pct: 2 })).status, 403, "the shop cannot set it");
+  await ok("adminA", "POST", `/api/settings?l=${L1}`, { funder_pct: 50, tolerance_pct: 3 });
+  const st = await ok("adminA", "GET", `/api/state?l=${L1}`);
+  assert.equal(st.funder_pct, 50); assert.equal(st.tolerance_pct, 3);
+  await sleep(1600);
+  const sale = await ok("cashier1", "POST", `/api/demo-sale?l=${L1}`, { kind: "sale", sku: "WATER-500ML", qty: 1 });
+  assert.equal(sale.event.payload.funder_repayment, 4); assert.equal(sale.event.payload.funder_pct, 50);
+  let paid = null;
+  for (let i = 0; i < 30 && !paid; i++) { const p = await ok("funder1", "GET", "/api/portfolio"); paid = p.outbox.find((o) => o.sale_payment_hash === sale.payment_hash && o.state === "PAID"); if (!paid) await sleep(1000); }
+  assert.equal(paid.amount_tu, 4, "the funder was paid 4 tu (50% of 8), not 2.4");
+  const log = (await ok(null, "GET", `/api/log?l=${L1}`)).log;
+  assert.ok(log.some((e) => e.event_type === "SETTINGS" && e.payload.signed.distributor));
+  assert.equal(log.find((e) => e.event_type === "SALE" && e.payload.is_mock).payload.funder_repayment, 24, "seed history keeps its original 30% (30% of 80)");
+});
