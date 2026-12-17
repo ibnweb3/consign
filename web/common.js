@@ -89,7 +89,7 @@ const svgIcon = (p) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="no
 
 function placePills() {
   const mk = (navSel, pillSel) => {
-    const n = $(navSel), p = $(pillSel); if (!n || !p || n.offsetParent === null) return;
+    const n = $(navSel), p = $(pillSel); if (!n || !p || !n.getClientRects().length) return;
     const a = n.querySelector("[aria-current=page]"); if (!a) { p.style.display = "none"; return; }
     p.style.width = `${a.offsetWidth}px`; p.style.transform = `translateX(${a.offsetLeft}px)`;
   };

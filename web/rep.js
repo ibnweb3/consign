@@ -1,9 +1,10 @@
 import { api, $, esc, boot, say, sha256Hex, scanOnce } from "/common.js";
+import { artTile } from "/art.js";
 const me = await boot("rep.html", ["field_rep", "distributor_admin"]);
 if (me) {
   const s = await api("/api/state");
   const CLASSES = ["SOLD_UNLOGGED", "DAMAGED", "EXPIRED", "SHORT"];
-  $("#rows").innerHTML = s.items.map((i) => `<tr data-sku="${i.sku}" data-bc="${esc(i.barcode)}"><td>${esc(i.name)} <span class="sub mono">${esc(i.barcode)}</span></td>
+  $("#rows").innerHTML = s.items.map((i) => `<tr data-sku="${i.sku}" data-bc="${esc(i.barcode)}"><td><div class="row" style="flex-wrap:nowrap">${artTile(i.sku)}<div><b>${esc(i.name)}</b><div class="mono" style="color:var(--ink-faint)">${esc(i.barcode)}</div></div></div></td>
     <td class="n"><input type="number" min="0" inputmode="numeric" aria-label="Counted ${esc(i.name)}" style="width:90px"></td>
     <td><select aria-label="Reason for ${esc(i.name)}"><option value="">Not short</option>${CLASSES.map((c) => `<option>${c}</option>`).join("")}</select></td></tr>`).join("");
   let photoHash = "";

@@ -1,19 +1,50 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Consign – Verify</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
+<title>Consign – Passport and verify</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
 <body><div id="head"></div>
 <main>
-  <h1>Verify the record and the credit passport</h1>
-  <p class="sub">No sign-in needed. Everything below is checked in your browser: it downloads the log, then recomputes every hash, signature and Merkle root itself.</p>
-  <section><div class="row"><label>Ledger <select id="lsel"></select></label></div></section>
-  <section><h2>1. Log chain and signatures</h2><div id="chain" class="msg">Checking…</div><div id="sigs" class="msg" style="margin-top:6px" hidden></div>
-    <div class="scroll" style="margin-top:8px"><table><thead><tr><th>#</th><th>Event</th><th>Hash</th><th>Check</th></tr></thead><tbody id="rows"></tbody></table></div></section>
-  <section><h2>2. History anchored on CKB testnet</h2><p class="sub">Each anchor stores the Merkle root of the first N log entries in a cell on the public chain. A distributor who rewrites history cannot also rewrite that cell.</p><div id="anch"></div></section>
-  <section><h2>3. Credit passport</h2>
+  <div class="card-head" style="flex-wrap:wrap">
+    <div><div class="eyebrow">Cryptographic credential</div><h1>Passport &amp; verify</h1></div>
+    <span class="chip chip-neutral" id="verdict">Checking…</span>
+  </div>
+  <p class="sub pos-note">No sign-in needed. Everything below is checked in your browser: it downloads the log, then recomputes every hash, signature and Merkle root itself.</p>
+  <section class="noprint"><div class="row"><label for="lsel">Ledger</label><select id="lsel"></select></div></section>
+
+  <div class="passport-layout">
+    <div class="passport-stage" style="display:grid;gap:14px">
+      <div class="p-tilt" id="pTilt"><div class="p-flipper" id="pFlip">
+        <div class="p-face" id="pFront"></div>
+        <div class="p-face p-back" id="pBack"></div>
+      </div></div>
+      <div class="toolbar-grid noprint" style="margin-top:6px">
+        <button class="gbtn ripple-host" id="recheck">Verify chain again</button>
+        <button class="gbtn ripple-host" id="flip">Flip card</button>
+        <button class="gbtn ripple-host" id="copy" disabled>Copy JSON</button>
+        <button class="gbtn ripple-host" id="dl" disabled>Download</button>
+      </div>
+      <div class="card card-pad noprint" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <div><div style="font-weight:700;font-size:13.5px">Simulate tamper (view only)</div><div class="sub" style="margin:2px 0 0">Changes one entry in this page's memory, never on the server, to show the check catching it.</div></div>
+        <label class="switch" for="tamper"><input type="checkbox" id="tamper"><span class="switch-track"></span></label>
+      </div>
+    </div>
+
+    <div style="display:grid;gap:18px;min-width:0">
+      <section class="card card-pad">
+        <div class="card-head"><div><div class="eyebrow">Hash-chain explorer</div><div class="card-title" id="chaintitle">Log</div></div></div>
+        <div id="chain" class="msg">Checking…</div><div id="sigs" class="msg" style="margin-top:8px" hidden></div>
+        <div id="rows" style="margin-top:14px"></div>
+        <button class="ghost" id="more" hidden style="margin-top:10px">Show all entries</button>
+      </section>
+    </div>
+  </div>
+
+  <section class="card card-pad"><div class="eyebrow">Public chain</div><div class="card-title">History anchored on CKB testnet</div><p class="sub">Each anchor stores the Merkle root of the first N log entries in a cell on the public chain. A distributor who rewrites history cannot also rewrite that cell.</p><div id="anch"></div></section>
+
+  <section class="card card-pad"><div class="eyebrow">Credit passport</div><div class="card-title">Issue or check a passport</div>
     <p class="sub">A signed summary of one shop's record, signed by the distributor, the shop and Consign. A verifier gives a one-time challenge so an old passport cannot be replayed.</p>
-    <div class="row noprint"><label>Verifier's challenge <input id="nonce" placeholder="from the distributor you are applying to" style="width:260px"></label><button id="issue">Issue a passport</button><button class="ghost" id="dl" disabled>Download JSON</button></div>
-    <div class="msg" id="imsg" hidden role="status"></div>
-    <details style="margin-top:8px"><summary>Or check a passport someone gave you</summary><textarea id="pin" placeholder="Paste passport JSON"></textarea><button id="pcheck" class="ghost">Check this passport</button></details>
-    <div id="pp" style="margin-top:10px"></div>
+    <div class="row noprint"><label for="nonce">Verifier's challenge</label><input id="nonce" placeholder="from the distributor you are applying to" style="width:280px"><button id="issue">Issue a passport</button></div>
+    <div class="msg" id="imsg" hidden role="status" style="margin-top:10px"></div>
+    <details style="margin-top:12px;box-shadow:none;padding:12px 14px"><summary>Or check a passport someone gave you</summary><textarea id="pin" placeholder="Paste passport JSON" style="margin:10px 0"></textarea><button id="pcheck" class="ghost">Check this passport</button></details>
+    <div id="pp" style="margin-top:14px"></div>
   </section>
 </main>
 <script type="module" src="/verify.js"></script></body></html>
