@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consign – Distributor</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
+<body><div id="head"></div>
+<main>
+  <h1>Distributor dashboard</h1>
+  <div class="grid">
+    <div class="card"><h3>Credit score</h3><div class="big" id="score">–</div><p class="sub" id="tier"></p></div>
+    <div class="card"><h3>Unpaid stock vs limit</h3><div class="big" id="expo">–</div><div class="bar-track" aria-hidden="true"><div class="bar-fill" id="expobar" style="width:0"></div></div><p class="sub" id="limit"></p></div>
+    <div class="card"><h3>Funder outstanding <span class="badge b-sim">Simulated Split</span></h3><div class="big" id="funder">–</div><p class="sub">30% of unpaid stock is advanced by a funder and repaid from each sale.</p></div>
+    <div class="card"><h3>Fiber channel</h3><div class="big" id="float">–</div><p class="sub" id="chan"></p></div>
+  </div>
+
+  <section><h2>How the score is built</h2>
+    <div class="scroll"><table><thead><tr><th>Part</th><th class="n">Weight</th><th class="n">Points</th><th>From the log</th></tr></thead><tbody id="parts"></tbody></table></div>
+    <p class="sub" id="tiers"></p><div id="capnote"></div>
+  </section>
+
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
+    <section><h2>Restock the shop</h2>
+      <div class="row"><label>Item <select id="rsku"></select></label><label>Units <input id="rqty" type="number" min="1" max="200" value="5" style="width:80px"></label><button id="rgo">Send stock</button></div>
+      <p class="sub">Blocked when unpaid stock plus the order is over the limit, or while missing stock is unsettled.</p>
+      <div class="msg" id="rmsg" hidden role="status"></div>
+    </section>
+    <section><h2>Stock count</h2>
+      <p class="sub">The rep counts the shelf. Anything missing is logged as a variance, the score drops and restocking freezes.</p>
+      <div class="row"><button id="count">Rep counts the shelf</button></div>
+      <h3 style="margin-top:14px">Demo control <span class="badge b-sim">Simulated</span></h3>
+      <div class="row"><label>Item <select id="ssku"></select></label><label>Units <input id="sqty" type="number" min="1" max="50" value="2" style="width:80px"></label><button class="ghost" id="shrink">Shop sells off the books</button></div>
+      <div class="msg" id="cmsg" hidden role="status"></div>
+    </section>
+  </div>
+
+  <section><h2>Stock by item</h2>
+    <div class="scroll"><table><thead><tr><th>Item</th><th class="n">Wholesale</th><th class="n">Delivered</th><th class="n">Paid for</th><th class="n">Expected on shelf</th><th class="n">Missing, unsettled</th><th class="n">Physically there <span class="badge b-sim">Simulated</span></th></tr></thead><tbody id="stock"></tbody></table></div>
+  </section>
+
+  <section><h2>Wholesale split per sale <span class="badge b-sim">Simulated Split</span></h2>
+    <p class="sub">One real Fiber payment per sale goes to the distributor's node. How it divides between distributor and funder is recorded here, not paid out separately.</p>
+    <div class="scroll"><table><thead><tr><th>#</th><th>Item</th><th class="n">Wholesale</th><th class="n">Distributor</th><th class="n">Funder</th><th class="n">Shop margin</th><th>Payment</th></tr></thead><tbody id="split"></tbody></table></div>
+  </section>
+
+  <section><h2>Log</h2><p class="sub" id="chainnote"></p>
+    <div class="scroll"><table><thead><tr><th>#</th><th>Time</th><th>Event</th><th>What happened</th><th>Hash</th></tr></thead><tbody id="log"></tbody></table></div>
+  </section>
+</main><div class="live" aria-live="polite" id="live"></div>
+<script type="module" src="/dash.js"></script></body></html>

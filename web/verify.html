@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consign – Verify</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
+<body><div id="head"></div>
+<main>
+  <h1>Verify the record and the credit passport</h1>
+  <p class="sub">Everything on this page is checked in your browser. It downloads the log and the passport, then recomputes every hash and signature itself.</p>
+  <section><h2>1. Log chain</h2><div id="chain" class="msg">Checking…</div><div class="scroll" style="margin-top:8px"><table><thead><tr><th>#</th><th>Event</th><th>Hash</th><th>Check</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+  <section><h2>2. Credit passport</h2>
+    <p class="sub">A signed summary of the shop's record. The distributor and Consign each sign it. It is anchored to the log head above and lists the real Fiber payment hashes.</p>
+    <div class="row"><button id="issue">Issue a passport now</button><button class="ghost" id="dl" disabled>Download JSON</button></div>
+    <div id="pp" style="margin-top:10px"></div>
+  </section>
+</main>
+<script type="module" src="/verify.js"></script></body></html>
