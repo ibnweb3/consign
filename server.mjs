@@ -21,7 +21,7 @@ fs.mkdirSync(path.join(DATA, "ledgers"), { recursive: true });
 const PORT = Number(process.env.PORT || 5173);
 const ASSET = ASSETS[process.env.ASSET || "ckb"];
 const ACK_TIMEOUT_MS = Number(process.env.ACK_TIMEOUT_MS ?? 120_000); // shop has this long to co-sign before the distributor may finalize alone
-const OFFLINE_CAP_TU = 60; // told to the till; the server enforces it on settle too
+const OFFLINE_CAP_UNITS = 10; // a till with no signal may queue at most this many units before it must settle
 const SVC_PEERS = {
   A: process.env.SVC_PEER || "/ip4/127.0.0.1/tcp/8249/ws/p2p/Qma5W124jaYsM7aEv315UnpjjEtSeppnKcdj18FuVELBuc",
   B: process.env.SVC_PEER_B || "",
@@ -349,10 +349,14 @@ function proposeReturn(L, user, { sku, qty, reason }) {
 }
 function applyOp(L, op, { unsignedByShop = false } = {}) {
   const out = [];
+  const primary = { RESTOCK: "RESTOCK", RETURN: "RETURN", COUNT: "STOCK_COUNT" }[op.type];
   const stamp = (type, fields) => {
-    const sigs = { ...op.sigs };
-    if (unsignedByShop) sigs.shop = null; else if (!sigs.shop) sigs.shop = sign(`shop:${L.shop}`, digestOf(type, fields));
-    if (!sigs.distributor) sigs.distributor = sign(`dist:${L.dist}`, digestOf(type, fields));
+    // the primary event keeps the signatures the parties gave; events derived from it (variances) are signed afresh over their own digest
+    const digest = digestOf(type, fields), reuse = type === primary;
+    const sigs = {
+      distributor: reuse && op.sigs.distributor ? op.sigs.distributor : sign(`dist:${L.dist}`, digest),
+      shop: unsignedByShop ? null : (reuse && op.sigs.shop ? op.sigs.shop : sign(`shop:${L.shop}`, digest)),
+    };
     return withSigs(type, fields, { ...sigs, ...(unsignedByShop ? { unsigned_by_shop: true } : {}) });
   };
   if (op.type === "RESTOCK") {
@@ -495,7 +499,7 @@ async function state(L, user) {
     ...(full ? { wholesale: c.wholesale, delivered: d.sku[k].delivered, sold: d.sku[k].sold, returned: d.sku[k].returned, tolerated: d.sku[k].tolerated, open: d.sku[k].open,
       expected_on_shelf: d.sku[k].on_shelf - d.sku[k].open } : { on_shelf: d.sku[k].on_shelf - d.sku[k].open }),
     ...(user.role === "distributor_admin" ? { physical_on_shelf: physicalShelf(L, d, k) } : {}) }));
-  const base = { ledger: L.id, dist: DISTS[L.dist], shop: SHOPS[L.shop], role: user.role, items, asset: { symbol: ASSET.symbol, note: ASSET.note } };
+  const base = { offline_cap_units: OFFLINE_CAP_UNITS, ledger: L.id, dist: DISTS[L.dist], shop: SHOPS[L.shop], role: user.role, items, asset: { symbol: ASSET.symbol, note: ASSET.note } };
   if (!full) return base;
   const chInfo = await channelInfo(L.dist);
   const myOps = Object.values(ops).filter((o) => o.ledger === L.id && ["WAITING_SHOP", "WAITING_DISTRIBUTOR"].includes(o.status));
@@ -506,7 +510,7 @@ async function state(L, user) {
     chain: chainRes, channel: chInfo, restock_frozen: d.openVariance > 0,
     invariants: { ok: inv.ok, checks: inv.checks }, anomaly: anomaly(d),
     ops: myOps.map(({ id, type, fields, status, sigs, created, by }) => ({ id, type, fields, status, by, created, signed_by: Object.keys(sigs).filter((k) => sigs[k]), can_finalize: type !== "RETURN" && status === "WAITING_SHOP" && Date.now() - created >= ACK_TIMEOUT_MS })),
-    ack_timeout_s: ACK_TIMEOUT_MS / 1000, reconcile: reconcile.filter((r) => r.ledger === L.id), offline_cap_tu: OFFLINE_CAP_TU,
+    ack_timeout_s: ACK_TIMEOUT_MS / 1000, reconcile: reconcile.filter((r) => r.ledger === L.id),
   };
 }
 

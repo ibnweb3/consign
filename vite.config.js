@@ -9,6 +9,8 @@ export default {
   build: { rollupOptions: { input: {
     index: path.join(here, "web/index.html"),
     shop: path.join(here, "web/shop.html"),
+    rep: path.join(here, "web/rep.html"),
+    funder: path.join(here, "web/funder.html"),
     verify: path.join(here, "web/verify.html"),
   } } },
 };

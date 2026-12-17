@@ -3,11 +3,16 @@
 <body><div id="head"></div>
 <main>
   <h1>Verify the record and the credit passport</h1>
-  <p class="sub">Everything on this page is checked in your browser. It downloads the log and the passport, then recomputes every hash and signature itself.</p>
-  <section><h2>1. Log chain</h2><div id="chain" class="msg">Checking…</div><div class="scroll" style="margin-top:8px"><table><thead><tr><th>#</th><th>Event</th><th>Hash</th><th>Check</th></tr></thead><tbody id="rows"></tbody></table></div></section>
-  <section><h2>2. Credit passport</h2>
-    <p class="sub">A signed summary of the shop's record. The distributor and Consign each sign it. It is anchored to the log head above and lists the real Fiber payment hashes.</p>
-    <div class="row"><button id="issue">Issue a passport now</button><button class="ghost" id="dl" disabled>Download JSON</button></div>
+  <p class="sub">No sign-in needed. Everything below is checked in your browser: it downloads the log, then recomputes every hash, signature and Merkle root itself.</p>
+  <section><div class="row"><label>Ledger <select id="lsel"></select></label></div></section>
+  <section><h2>1. Log chain and signatures</h2><div id="chain" class="msg">Checking…</div><div id="sigs" class="msg" style="margin-top:6px" hidden></div>
+    <div class="scroll" style="margin-top:8px"><table><thead><tr><th>#</th><th>Event</th><th>Hash</th><th>Check</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+  <section><h2>2. History anchored on CKB testnet</h2><p class="sub">Each anchor stores the Merkle root of the first N log entries in a cell on the public chain. A distributor who rewrites history cannot also rewrite that cell.</p><div id="anch"></div></section>
+  <section><h2>3. Credit passport</h2>
+    <p class="sub">A signed summary of one shop's record, signed by the distributor, the shop and Consign. A verifier gives a one-time challenge so an old passport cannot be replayed.</p>
+    <div class="row noprint"><label>Verifier's challenge <input id="nonce" placeholder="from the distributor you are applying to" style="width:260px"></label><button id="issue">Issue a passport</button><button class="ghost" id="dl" disabled>Download JSON</button></div>
+    <div class="msg" id="imsg" hidden role="status"></div>
+    <details style="margin-top:8px"><summary>Or check a passport someone gave you</summary><textarea id="pin" placeholder="Paste passport JSON"></textarea><button id="pcheck" class="ghost">Check this passport</button></details>
     <div id="pp" style="margin-top:10px"></div>
   </section>
 </main>

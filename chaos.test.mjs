@@ -123,6 +123,22 @@ test("a shop that does not co-sign cannot block a count forever", async () => {
   else { assert.equal(early.status, 409); await ok("owner1", "POST", "/api/ops/ack", { id: op.id }); }
 });
 
+test("every signature in the log verifies (same maths the Verify page runs in the browser)", async () => {
+  const log = (await ok(null, "GET", `/api/log?l=${L1}`)).log; let n = 0;
+  for (const e of log.filter((x) => x.payload.signed)) {
+    const { signed, ...fields } = e.payload;
+    const digest = sha(JSON.stringify({ type: e.event_type, ...fields }));
+    assert.equal(digest, signed.digest, `digest of entry ${e.index}`);
+    for (const who of ["distributor", "shop"]) {
+      if (!signed[who]) { assert.equal(signed.unsigned_by_shop, true); continue; }
+      const key = crypto.createPublicKey({ key: Buffer.from(signed[who].pub, "hex"), format: "der", type: "spki" });
+      assert.ok(crypto.verify(null, Buffer.from(digest), key, Buffer.from(signed[who].sig, "hex")), `${who} signature on entry ${e.index}`);
+    }
+    n++;
+  }
+  assert.ok(n >= 4, "several signed entries were checked");
+});
+
 test("the double-entry books balance after all of that", async () => {
   const inv = await ok("adminA", "GET", `/api/invariants?l=${L1}`);
   assert.ok(inv.ok, JSON.stringify(inv.checks.filter((c) => !c.ok)));

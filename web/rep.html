@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consign – Stock count</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head>
+<body><div id="head"></div>
+<main>
+  <h1>Blind stock count</h1>
+  <p class="sub">Count what is physically on the shelf and enter it. This screen never shows what the books expect, so there is nothing to copy. If a count is short, pick why. A photo of the shelf is required: only its fingerprint (SHA-256) goes into the log, the picture stays with you. The shop owner then co-signs the count.</p>
+  <section>
+    <div class="row noprint"><label>Scan or type a barcode <input id="bc" inputmode="numeric" style="width:180px"></label><button class="ghost" id="scan">Scan with camera</button></div>
+    <video id="vid" playsinline muted hidden></video><div class="msg" id="bmsg" hidden role="status"></div>
+    <div class="scroll"><table><thead><tr><th>Item</th><th class="n">Counted on the shelf</th><th>If short, why?</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="row" style="margin-top:10px"><label>Shelf photo <input type="file" id="photo" accept="image/*" capture="environment"></label><span class="mono" id="hash"></span></div>
+    <div class="row" style="margin-top:10px"><button id="submit">Submit count</button></div>
+    <div class="msg" id="msg" hidden role="status"></div>
+  </section>
+  <section><h2>Demo helper <span class="badge b-sim">Simulated</span></h2>
+    <p class="sub">There is no real shelf here. This button fills the boxes with what the simulated shelf really holds, standing in for you counting it.</p>
+    <button class="ghost" id="fill">Fill from the simulated shelf</button>
+  </section>
+</main>
+<script type="module" src="/rep.js"></script></body></html>
