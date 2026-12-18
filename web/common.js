@@ -141,11 +141,11 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
     : "";
   const showStatus = Boolean(me || publicOk);
   $("#head").innerHTML = `<div class="testnet-ribbon"><span class="badge badge-demo">Testnet</span><span>Fiber payments are real. Identities, customer sales and the funder advance are simulated.</span></div>
-    <div class="topbar-wrap"><header class="topbar"><a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span class="brand-text"><b>Consign</b>${me ? `<small>${esc(first)}</small>` : `<small>${publicOk ? "Public verifier" : "Sign in"}</small>`}</span></a>
+    <div class="topbar-wrap"><header class="topbar"><a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span class="brand-text"><b>Consign</b>${me ? `<small>${esc(first)}</small>` : `<small>${active === "setup.html" ? "First-time setup" : publicOk ? "Public verifier" : "Sign in"}</small>`}</span></a>
       ${desktopNav}
       <div class="header-actions">
         ${showStatus ? `<span class="status-pill" data-connection-pill data-state="pending"><span class="status-dot"></span><span data-connection-label>Connecting…</span></span>` : ""}
-        ${me ? `<button type="button" class="who-btn" id="whoBtn" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span></button>` : (publicOk ? `<a href="/index.html" class="btn btn-sm">Sign in</a>` : "")}
+        ${me ? `<button type="button" class="who-btn" id="whoBtn" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span></button>` : (publicOk && active !== "setup.html" ? `<a href="/index.html" class="btn btn-sm">Sign in</a>` : "")}
       </div></header></div>`;
   const foot = $("#foot");
   foot.innerHTML = `${links.length > 1 ? `<nav class="mobile-dock" aria-label="Mobile navigation" style="grid-template-columns:repeat(${links.length},1fr)">${links.map(([h, , s]) => `<a href="/${h}" ${h === active ? 'aria-current="page"' : ""}>${svg(ICON[h])}${s}</a>`).join("")}</nav>` : ""}
@@ -200,8 +200,9 @@ async function signInCard(me, allowed) {
     <details style="margin-top:18px"><summary class="sub" style="cursor:pointer;font-weight:700">Just looking? Try the public demo</summary>
       <p class="sub" style="margin-top:10px">Every demo role shares one public testnet password, filled in below.</p>
       <form id="f-demo"><div class="demo-who" role="group" aria-label="Demo users">${demo.users.map((u, i) => `<button type="button" class="pick" data-u="${u.id}" aria-pressed="${i === 0}">${esc(cleanName(u.label))}<small>${esc(sub[u.role] || ROLE_NAME[u.role])}</small></button>`).join("")}</div>
-      <input type="hidden" id="lu" value="${demo.users[0].id}"><input type="hidden" id="lp" value="${esc(demo.password)}"><button type="submit" class="btn">Enter the demo</button></form></details>
+      <input type="hidden" id="lu" value="${demo.users[0]?.id || ""}"><input type="hidden" id="lp" value="${esc(demo.password)}"><button type="submit" class="btn">Enter the demo</button></form></details>
     <p class="sub" style="margin-top:14px;text-align:center"><a href="/verify.html" class="text-link">Or open the public passport verifier (no sign-in needed) →</a></p></section></div>`;
+  if (!demo.users.length) main.querySelector("details")?.remove();
   const panels = [...main.querySelectorAll("[data-panel]")], chips = [...main.querySelectorAll("[data-t]")];
   chips.forEach((c) => c.onclick = () => { chips.forEach((x) => x.setAttribute("aria-pressed", String(x === c))); panels.forEach((p) => { p.hidden = p.dataset.panel !== c.dataset.t; }); $("#lm").hidden = true; });
   main.querySelectorAll(".demo-who .pick").forEach((b) => b.onclick = () => { $("#lu").value = b.dataset.u; main.querySelectorAll(".demo-who .pick").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
@@ -216,7 +217,7 @@ async function signInCard(me, allowed) {
     } catch (err) { say($("#lm"), humanError(err), "bad"); btn.disabled = false; }
   };
   submit($("#f-in"), "/api/login", () => ({ id: $("#in-u").value, pw: $("#in-p").value }));
-  submit($("#f-demo"), "/api/login", () => ({ id: $("#lu").value, pw: $("#lp").value }));
+  if ($("#f-demo")) submit($("#f-demo"), "/api/login", () => ({ id: $("#lu").value, pw: $("#lp").value }));
   submit($("#f-dist"), "/api/signup/distributor", () => ({ business: $("#d-b").value, username: $("#d-u").value, password: $("#d-p").value }));
   submit($("#f-shop"), "/api/signup/shop", () => ({ code: $("#s-c").value, shop: $("#s-n").value, username: $("#s-u").value, password: $("#s-p").value }));
 }

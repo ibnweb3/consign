@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Consign – Set up</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin="anonymous" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin="anonymous" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0f5f4a" />
+  <link rel="stylesheet" href="/consign-ui.css" />
+  <link rel="stylesheet" href="/consign-app.css" />
+  <script src="/consign-ui.js" defer></script>
+</head>
+<body>
+  <div id="head"></div>
+  <main class="app-main" id="main">
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">Set up Consign</h1>
+        <p class="page-sub">Three quick steps so sales can be paid over Fiber. This only needs doing once.</p>
+      </div>
+    </div>
+    <section class="card" style="margin-bottom:16px">
+      <div class="card-header"><h2 class="card-title">1. Get test CKB</h2></div>
+      <p class="sub">This copy runs on the CKB test network, so the money is free. Your two Fiber wallets and your anchor wallet each need some. The faucet allows one claim per wallet per day, and funds arrive in about a minute.</p>
+      <div id="wallets" class="stack-md" style="margin-top:12px"></div>
+    </section>
+    <section class="card" style="margin-bottom:16px">
+      <div class="card-header"><h2 class="card-title">2. Open the payment channel</h2></div>
+      <p class="sub">The channel lets the till pay your distributor node instantly, with no blockchain fee per sale. It needs the till wallet to hold at least 520 CKB. Opening takes about two minutes.</p>
+      <div id="channel" style="margin-top:12px"></div>
+    </section>
+    <section class="card" id="finish">
+      <div class="card-header"><h2 class="card-title">3. Create your distributor account</h2></div>
+      <p class="sub">Then add your products and share your invite code with your shops.</p>
+      <div class="row-inline" style="margin-top:12px"><a class="btn-graphic" id="go" href="/index.html">Create my account</a></div>
+      <div id="lan" class="sub" style="margin-top:14px"></div>
+    </section>
+    <div class="msg" id="msg" hidden role="status" style="margin-top:12px"></div>
+  </main>
+  <div id="foot"></div>
+  <script type="module" src="/setup.js"></script>
+</body>
+</html>

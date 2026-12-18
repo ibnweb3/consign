@@ -14,11 +14,16 @@ import {
 } from "./ledger.mjs";
 import { NODES, rpc, nodeUp, readyChannels, big } from "./fiber.mjs";
 import { makeAnchorKit } from "./anchor.mjs";
+import { ccc } from "@ckb-ccc/core";
+import os from "node:os";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.CONSIGN_DATA || path.join(ROOT, "data");
 fs.mkdirSync(path.join(DATA, "ledgers"), { recursive: true });
 const PORT = Number(process.env.PORT || 5173);
+// CONSIGN_MODE=install is the installed edition: no demo people or demo shops, two Fiber nodes on this computer, reachable on the local network.
+const INSTALL = process.env.CONSIGN_MODE === "install";
+const HOST = process.env.HOST || "127.0.0.1";
 const ASSET = ASSETS[process.env.ASSET || "ckb"];
 const ACK_TIMEOUT_MS = Number(process.env.ACK_TIMEOUT_MS ?? 120_000); // shop has this long to co-sign before the distributor may finalize alone
 const OFFLINE_CAP_UNITS = 10; // a till with no signal may queue at most this many units before it must settle
@@ -37,8 +42,8 @@ const save = (n, v) => { fs.writeFileSync(file(n) + ".tmp", JSON.stringify(v, nu
 // The catalog is shared by every distributor on this server (a known simplification for the demo).
 const CATEGORIES = { drinks: "🥤", snacks: "🍪", food: "🍚", household: "🧼", care: "🧴", other: "📦" };
 Object.assign(CATALOG, load("catalog.json", {}));
-const DISTS = { A: { id: "A", name: "Northgate Distributors [Mock identity]" }, B: { id: "B", name: "Eastline Wholesale [Mock identity]" } };
-const SHOPS = { shop1: { id: "shop1", name: "Mama Ngozi Provisions [Mock identity]" }, shop2: { id: "shop2", name: "Bright Corner Store [Mock identity]" } };
+const DISTS = INSTALL ? {} : { A: { id: "A", name: "Northgate Distributors [Mock identity]" }, B: { id: "B", name: "Eastline Wholesale [Mock identity]" } };
+const SHOPS = INSTALL ? {} : { shop1: { id: "shop1", name: "Mama Ngozi Provisions [Mock identity]" }, shop2: { id: "shop2", name: "Bright Corner Store [Mock identity]" } };
 const DEMO_PW = process.env.CONSIGN_ADMIN_PW || "consign-demo"; // public on purpose: testnet demo
 const USERS = [
   { id: "adminA", role: "distributor_admin", dist: "A", label: "Distributor admin (Northgate)" },
@@ -49,6 +54,7 @@ const USERS = [
   { id: "owner2", role: "shop_owner", shop: "shop2", label: "Shop owner (Bright Corner)" },
   { id: "funder1", role: "funder", label: "External funder (read only)" },
 ].map((u) => ({ ...u, pw: DEMO_PW, demo: true }));
+if (INSTALL) USERS.splice(0);
 let sessions = load("sessions.json", {});
 
 // ---------- accounts people create themselves (data/accounts.json) ----------
@@ -116,7 +122,7 @@ function openLedger(id, create) {
 const persistLedger = (L) => save(`ledgers/${L.id}.json`, { log: L.log, sim: L.sim });
 // migrate the single-tenant data from the previous version, then make sure the demo ledgers exist
 if (!fs.existsSync(file("ledgers/A__shop1.json")) && fs.existsSync(file("log.json"))) fs.renameSync(file("log.json"), file("old-log.json.bak"));
-openLedger(lid("A", "shop1"), true); openLedger(lid("A", "shop2"), true);
+if (!INSTALL) { openLedger(lid("A", "shop1"), true); openLedger(lid("A", "shop2"), true); }
 for (const f of fs.readdirSync(path.join(DATA, "ledgers"))) if (f.endsWith(".json")) openLedger(f.replace(".json", ""), false);
 const allLedgers = () => Object.values(ledgers);
 
@@ -529,7 +535,7 @@ async function state(L, user) {
     ...(full ? { wholesale: c.wholesale, delivered: d.sku[k].delivered, sold: d.sku[k].sold, returned: d.sku[k].returned, tolerated: d.sku[k].tolerated, open: d.sku[k].open,
       expected_on_shelf: d.sku[k].on_shelf - d.sku[k].open } : { on_shelf: d.sku[k].on_shelf - d.sku[k].open }),
     ...(user.role === "distributor_admin" ? { physical_on_shelf: physicalShelf(L, d, k) } : {}) }));
-  const base = { offline_cap_units: OFFLINE_CAP_UNITS, ledger: L.id, dist: DISTS[L.dist], shop: SHOPS[L.shop], role: user.role, items, asset: { symbol: ASSET.symbol, note: ASSET.note } };
+  const base = { install: INSTALL, offline_cap_units: OFFLINE_CAP_UNITS, ledger: L.id, dist: DISTS[L.dist], shop: SHOPS[L.shop], role: user.role, items, asset: { symbol: ASSET.symbol, note: ASSET.note } };
   if (!full) return base;
   const chInfo = await channelInfo(L.dist);
   const myOps = Object.values(ops).filter((o) => o.ledger === L.id && ["WAITING_SHOP", "WAITING_DISTRIBUTOR"].includes(o.status));
@@ -555,6 +561,42 @@ function userFrom(req) {
   const t = (req.headers.authorization || "").replace(/^Bearer /, "");
   const s = sessions[t]; if (!s) return null;
   return USERS.find((u) => u.id === s.id) || null;
+}
+// ---------- first-run setup (installed edition) ----------
+// The installed edition runs two Fiber nodes on this computer: the distributor's node (receives wholesale payments) and a till node
+// that pays on behalf of the shops. The setup page funds them from the testnet faucet and opens the channel between them.
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+function peerIdOf(pubkeyHex) { // Fiber peer id = base58 of a sha256 multihash of the compressed public key
+  const buf = Buffer.concat([Buffer.from([0x12, 0x20]), crypto.createHash("sha256").update(Buffer.from(pubkeyHex.replace(/^0x/, ""), "hex")).digest()]);
+  let n = BigInt("0x" + buf.toString("hex")), s = "";
+  while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; }
+  return s;
+}
+const ckbClient = new ccc.ClientPublicTestnet();
+async function walletOf(node) {
+  const info = await rpc(node, "node_info", {}, 6000), s = info.default_funding_lock_script;
+  const script = ccc.Script.from({ codeHash: s.code_hash, hashType: s.hash_type, args: s.args });
+  let ckb = null; try { ckb = Number(await ckbClient.getBalance([script])) / 1e8; } catch { /* the public CKB node did not answer */ }
+  return { pubkey: info.pubkey, address: ccc.Address.fromScript(script, ckbClient).toString(), ckb };
+}
+const lanUrls = () => Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => `http://${i.address}:${PORT}`);
+async function setupStatus() {
+  const out = { install: INSTALL, dist: null, till: null, anchor: null, channel: { ready: 0, pending: 0 }, has_account: ACC.users.length > 0, lan: lanUrls(), min_channel_ckb: 520 };
+  try { out.dist = await walletOf("A"); } catch { /* node not up yet */ }
+  try { out.till = await walletOf("shop"); } catch { /* node not up yet */ }
+  try { out.anchor = { address: await anchorKit.address(), ckb: await anchorKit.balance() }; } catch { /* chain unreachable */ }
+  if (out.dist && out.till) {
+    try {
+      const chs = (await rpc("shop", "list_channels", {})).channels.filter((c) => c.pubkey === out.dist.pubkey);
+      out.channel.ready = chs.filter((c) => c.state.state_name === "ChannelReady").length; out.channel.pending = chs.length - out.channel.ready;
+    } catch { /* till node busy */ }
+  }
+  return out;
+}
+async function claimFaucet(address) {
+  const r = await fetch("https://faucet-api.nervos.org/claim_events", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ claim_event: { address_hash: address, amount: "10000" } }) });
+  if (!r.ok) throw httpErr(502, `The testnet faucet said ${r.status}. It allows one claim per address per day. Try again later.`);
 }
 function startSession(u) {
   const token = crypto.randomBytes(18).toString("hex"); sessions[token] = { id: u.id, at: Date.now() }; saveAll();
@@ -632,6 +674,23 @@ const routes = {
       body: JSON.stringify({ claim_event: { address_hash: body.address, amount: "10000" } }) });
     if (!r.ok) throw httpErr(502, `Faucet said ${r.status}. Try again in a minute.`);
     return { ok: true };
+  }),
+  "GET /api/setup": R(pub, async () => setupStatus()),
+  "POST /api/setup/fund": R(pub, async ({ body }) => {
+    if (!INSTALL) throw httpErr(403, "Setup runs only on an installed copy.");
+    const st = await setupStatus(), address = { till: st.till?.address, dist: st.dist?.address, anchor: st.anchor?.address }[body.who];
+    if (!address) throw httpErr(400, "That wallet is not ready yet. Wait a few seconds and try again.");
+    await claimFaucet(address); return { ok: true };
+  }),
+  "POST /api/setup/channel": R(pub, async () => {
+    if (!INSTALL) throw httpErr(403, "Setup runs only on an installed copy.");
+    const st = await setupStatus();
+    if (!st.dist || !st.till) throw httpErr(503, "The Fiber nodes are still starting. Try again in a few seconds.");
+    if (st.channel.ready || st.channel.pending) throw httpErr(409, "A channel is already open or opening.");
+    if ((st.till.ckb ?? 0) < st.min_channel_ckb) throw httpErr(409, `The till wallet needs at least ${st.min_channel_ckb} CKB first. Use "Get test CKB".`);
+    try { await rpc("shop", "connect_peer", { address: `/ip4/127.0.0.1/tcp/${process.env.DIST_P2P_PORT || 8248}/p2p/${peerIdOf(st.dist.pubkey)}` }); } catch { /* may already be connected */ }
+    const r = await rpc("shop", "open_channel", { pubkey: st.dist.pubkey, funding_amount: "0xBA43B7400", public: false });
+    return { opened: r.temporary_channel_id };
   }),
   // till
   "POST /api/invoice": R(TILL, async ({ user, L, body }) => {
@@ -722,7 +781,7 @@ const routes = {
     for (const u of ACC.users) USERS.splice(USERS.indexOf(u), 1);
     ACC = { dists: {}, shops: {}, users: [] }; saveAccounts(); save("keys.json", keys);
     pending = {}; ops = {}; outbox = {}; reconcile = []; registry = { passports: {}, challenges: {}, accepted: {} }; anchors = [];
-    openLedger(lid("A", "shop1"), true); openLedger(lid("A", "shop2"), true); saveAll(); return { ok: true };
+    if (!INSTALL) { openLedger(lid("A", "shop1"), true); openLedger(lid("A", "shop2"), true); } saveAll(); return { ok: true };
   }),
   // passports and the exposure registry
   "GET /api/passport": R([...OWNER, ...ADMIN], async ({ user, L, q }) => signPassport(scopeLedger(user, L), q.nonce || null)),
@@ -783,6 +842,6 @@ http.createServer(async (req, res) => {
     if (out && out.__csv !== undefined) { res.writeHead(200, { "content-type": "text/csv", "content-disposition": `attachment; filename="consign-${q.l || "statement"}.csv"` }); return res.end(out.__csv); }
     send(res, 200, out);
   } catch (e) { send(res, e.status || 500, { error: String(e.message || e) }); }
-}).listen(PORT, "127.0.0.1", () => console.log(`Consign on http://127.0.0.1:${PORT}`));
+}).listen(PORT, HOST, () => console.log(`Consign on http://127.0.0.1:${PORT}`));
 function defaultLedger(user) { return mine(user)[0] || ledgers[lid("A", "shop1")]; }
 setTimeout(() => kickPayouts().catch(() => {}), 3000);
