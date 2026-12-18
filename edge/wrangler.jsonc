@@ -1,0 +1,6 @@
+{
+  "name": "consign",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "vars": { "UPSTREAM": "productive-approx-playing-array.trycloudflare.com" }
+}
