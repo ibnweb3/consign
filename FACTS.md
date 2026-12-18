@@ -31,3 +31,5 @@
 - Installed edition limits: the till node pays for all shops (one shared node, not one per shop); no funder node, so funder payouts stay owed; shops on the same Wi-Fi reach it at the PC's local address; no auto-update; passwords for the nodes sit in a local file; the install has not been tried on a second computer.
 - The product catalog is shared by all distributors in this demo.
 - Records are not stored on Fiber (it only moves payments). CKB holds the anchors, not the full records.
+
+- Telegram bot: @ConsignOnFiber_Bot, long polling from the server (no public address needed). Token in data/telegram-token.txt (git-ignored). Link by one-time code from Account > Connect Telegram. Alerts: delivery waiting, delivery confirmed, real sale, missing stock. Commands /stock /owed /score /pending /unlink; Co-sign and Reject buttons. Only runs while the PC is on. Not in the installer build yet.
