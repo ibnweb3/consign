@@ -226,8 +226,8 @@ h1, h2, h3, .brand b { letter-spacing: -.02em; }
 @media (max-width: 860px) { .tile-btn { min-height: 104px !important; } }
 
 /* buttons that feel alive */
-.btn, .btn-graphic, .btn-danger { position: relative; overflow: hidden; min-height: 44px; padding: 0 20px; border-radius: 14px; font-size: 14px; font-weight: 700; letter-spacing: 0; cursor: pointer; transition: transform .18s var(--ease-spring), box-shadow .2s, background .2s, border-color .2s; -webkit-tap-highlight-color: transparent; }
-.btn-sm { min-height: 34px; padding: 0 13px; border-radius: 11px; font-size: 13px; }
+.btn, .btn-graphic, .btn-danger { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; height: auto; min-height: 44px; padding: 10px 18px; border-radius: 14px; font-size: 14px; font-weight: 700; letter-spacing: 0; cursor: pointer; transition: transform .18s var(--ease-spring), box-shadow .2s, background .2s, border-color .2s; -webkit-tap-highlight-color: transparent; }
+.btn-sm { min-height: 34px; padding: 6px 13px; border-radius: 11px; font-size: 13px; }
 .btn { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); box-shadow: var(--shadow-xs); }
 @media (hover: hover) {
   .btn:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--accent); color: var(--accent); box-shadow: var(--shadow-sm); background: var(--surface); }
@@ -240,10 +240,24 @@ h1, h2, h3, .brand b { letter-spacing: -.02em; }
 .btn:active:not(:disabled), .btn-graphic:active:not(:disabled), .btn-danger:active:not(:disabled) { transform: scale(.95); box-shadow: var(--shadow-xs); }
 .btn:disabled, .btn-graphic:disabled { opacity: .5; filter: saturate(.6); cursor: not-allowed; }
 .btn:focus-visible, .btn-graphic:focus-visible, .tile-btn:focus-visible, .chip:focus-visible, .icon-btn:focus-visible, .who-btn:focus-visible, .sku-card:focus-visible { outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 42%, transparent); }
-.input, .select, textarea { min-height: 44px; border-radius: 14px; background: var(--surface-muted); border: 1.5px solid var(--border-strong); padding: 0 14px; font-size: 15px; transition: border-color .15s, background .15s, box-shadow .15s; }
-.input:focus, .select:focus, textarea:focus { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); outline: 0; }
+.input, .select, textarea { min-height: 44px; border-radius: 14px; background-color: var(--surface-muted); border: 1.5px solid var(--border-strong); padding: 0 14px; font-size: 15px; transition: border-color .15s, background-color .15s, box-shadow .15s; }
+select.select, .select {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  line-height: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.input:focus, .select:focus, textarea:focus { background-color: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); outline: 0; }
 textarea { padding: 10px 14px; }
 @media (max-width: 768px) { .input, .select, textarea { font-size: 16px; } }
+@media (max-width: 420px) { .auth-tabs .chip { font-size: 12.5px; padding: 0 11px; } }
+.account-section { padding-top: 12px; border-top: 1px solid var(--border); }
+.setup-wallet-row { align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.setup-wallet-row .list-main { flex: 1 1 220px; min-width: 0; }
+.setup-wallet-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .field label, .field-lbl { font-size: 13px; font-weight: 650; color: var(--text-secondary); }
 .badge { border-radius: 99px; font-weight: 700; font-size: 11.5px; padding: 3px 10px; text-transform: none; letter-spacing: 0; }
 
@@ -329,7 +343,7 @@ input[type="file"]::file-selector-button { font: inherit; font-weight: 700; font
 
 /* Long option text in a dropdown must not push the page wider than the screen. */
 select, .select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
-#lsel, .ledger-picker { max-width: 100%; min-width: 0; height: 42px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lsel, .ledger-picker { max-width: 100%; min-width: 0; height: 44px; min-height: 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .verify-layout { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); }
 @media (max-width: 900px) { .verify-layout { grid-template-columns: 1fr; } }
 .row-wrap, .row-inline, .page-head { min-width: 0; max-width: 100%; }

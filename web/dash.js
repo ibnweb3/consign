@@ -50,6 +50,7 @@ async function start() {
     const retail = Object.fromEntries(s.items.map((i) => [i.sku, i.retail - i.wholesale]));
 
     UI.setConnectionStatus(s.channel.ok ? "online" : "offline", s.channel.ok ? `${s.channel.ready} channel${s.channel.ready === 1 ? "" : "s"} ready` : "Fiber offline");
+    $("#page-sub").textContent = `${cleanName(s.shop.name)} · Stock out on credit, paid per sale over Fiber.`;
     $("#alerts").innerHTML = s.anomaly.flag ? `<div class="msg warn" style="margin-bottom:16px"><b>Spot check suggested.</b> ${esc(s.anomaly.reason)}</div>` : "";
     $("#hero-eyebrow").textContent = "Unpaid stock";
     UI.animateNumber($("#kpi-unpaid-stock"), s.exposure, { decimals: 0 });
@@ -95,7 +96,7 @@ async function start() {
 
     // shelf stock
     $("#stock-list").innerHTML = s.items.map((i) => {
-      const max = Math.max(i.delivered, 1), p2 = Math.min(100, Math.round((i.expected_on_shelf / max) * 100)), low = p2 <= 35;
+      const max = Math.max(i.delivered, 1), p2 = Math.min(100, Math.round((i.expected_on_shelf / max) * 100)), low = i.delivered > 0 && p2 <= 35;
       const extras = [i.returned ? `returned ${i.returned}` : "", i.tolerated ? `spoilage ${i.tolerated}` : ""].filter(Boolean).join(" · ");
       return `<div class="list-row"><div class="row" style="min-width:0;flex:1;flex-wrap:nowrap"><div class="sku-thumb">${prodArt(i)}</div>
         <div class="list-main"><div class="list-title">${esc(i.name)}</div>
@@ -206,7 +207,12 @@ async function start() {
   $("#tile-products").onclick = () => { location.href = "/products.html"; };
   $("#tile-count").onclick = () => { location.href = "/rep.html"; };
   $("#tile-settle").onclick = () => data && settleDrawer();
-  $("#tile-shrink").onclick = () => UI.openModal("modal-shrink");
+  $("#tile-shrink").onclick = () => { $("#shrink-msg").hidden = true; UI.openModal("modal-shrink"); };
+  $("#btn-open-restock")?.addEventListener("click", () => { $("#restock-hardstop-msg").hidden = true; });
+  $("#restock-sku").addEventListener("change", () => { $("#restock-hardstop-msg").hidden = true; });
+  $("#restock-qty").addEventListener("input", () => { $("#restock-hardstop-msg").hidden = true; });
+  $("#shrink-sku").addEventListener("change", () => { $("#shrink-msg").hidden = true; });
+  $("#shrink-qty").addEventListener("input", () => { $("#shrink-msg").hidden = true; });
   $("#btn-anchor").onclick = async () => {
     const btn = $("#btn-anchor"); btn.disabled = true;
     try { UI.toast("Publishing the log root to CKB testnet…", "", "warn"); const r = await api("/api/anchor", {}); toast(`Anchored on CKB testnet: ${short(r.tx_hash)}`); }

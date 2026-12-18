@@ -100,14 +100,6 @@
   }
 
   function toggleTheme() { return; /* light mode only */ }
-  function toggleThemeUnused() {
-    const root = document.documentElement;
-    root.classList.add("no-transitions");
-    const current = root.getAttribute("data-theme") || "light";
-    applyTheme(current === "dark" ? "light" : "dark");
-    void root.offsetHeight;
-    root.classList.remove("no-transitions");
-  }
 
   /* ---------- Sliding Pill Nav ---------- */
   function positionNavPill() {
@@ -607,11 +599,6 @@
         });
         return;
       }
-      const tag = (e.target.tagName || "").toLowerCase();
-      if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-
-      if (e.key === "t" || e.key === "T") toggleTheme();
     });
   }
 

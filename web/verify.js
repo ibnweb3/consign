@@ -30,8 +30,11 @@ $("#issue-form").hidden = !canIssue;
 $("#passport-signin-note").hidden = canIssue;
 
 const ledgers = (await api("/api/ledgers")).ledgers;
-let current = getLedger() && ledgers.find((l) => l.id === getLedger()) ? getLedger() : ledgers[0].id;
-$("#lsel").innerHTML = ledgers.map((l) => `<option value="${esc(l.id)}" ${l.id === current ? "selected" : ""}>${esc(cleanName(l.shop))} · ${esc(cleanName(l.dist))} (${l.entries})</option>`).join("");
+let current = getLedger() && ledgers.find((l) => l.id === getLedger()) ? getLedger() : (ledgers[0]?.id || "");
+$("#lsel").innerHTML = ledgers.length
+  ? ledgers.map((l) => `<option value="${esc(l.id)}" ${l.id === current ? "selected" : ""}>${esc(cleanName(l.shop))} · ${esc(cleanName(l.dist))} (${l.entries})</option>`).join("")
+  : '<option value="">No public ledgers yet</option>';
+$("#lsel").disabled = !ledgers.length;
 
 let log = [], headHash = "GENESIS", chainOk = false, firstBad = -1, tampered = false, showAll = false, lastPassport = null, passportOk = null, passportJson = null;
 
@@ -113,6 +116,17 @@ async function checkChain() {
   box.textContent = skipped ? "This browser cannot check Ed25519 signatures." : !good && !unsigned && !badSig ? "No dual-signed entries in this ledger yet. Restocks, counts and returns appear here once both sides sign." : `${good} entries signed by both distributor and shop, all valid.${unsigned ? ` ${unsigned} finalized without the shop's signature (marked in the log).` : ""}${badSig ? ` ${badSig} entries FAIL their signature check.` : ""}`;
 }
 function paintBanner() {
+  if (!current) {
+    const ok = passportOk !== false;
+    $("#verify-status-banner").dataset.state = passportOk == null ? "idle" : (ok ? "valid" : "invalid");
+    setText("#verify-status-title", passportOk === false ? "Passport check failed" : passportOk ? "Passport verified" : "No ledger selected");
+    setText("#verify-status-detail", passportOk ? "Passport signatures, expiry and challenge are valid." : passportOk === false ? "At least one signature, expiry, revocation or key check failed." : "Sign in or paste a signed passport JSON below to verify it in your browser.");
+    const b = $("#passport-status-badge");
+    b.textContent = passportOk == null ? "Ready" : (ok ? "Valid" : "Invalid");
+    b.className = `badge ${passportOk == null ? "badge-neutral" : (ok ? "badge-live" : "badge-danger")}`;
+    UI.setConnectionStatus(ok ? "online" : "offline", passportOk == null ? "Local verifier ready" : (ok ? "Passport valid" : "Passport invalid"));
+    return;
+  }
   const allOk = chainOk && passportOk !== false;
   $("#verify-status-banner").dataset.state = allOk ? "valid" : "invalid";
   setText("#verify-status-title", !chainOk ? "Integrity check failed" : passportOk === false ? "Passport check failed" : passportOk ? "Chain & passport verified" : "Chain verified");
@@ -122,7 +136,7 @@ function paintBanner() {
 }
 function paintCard() {
   const p = lastPassport, b = p?.body;
-  $("#passport-card").classList.toggle("is-invalid", !chainOk || passportOk === false);
+  $("#passport-card").classList.toggle("is-invalid", (!!current && !chainOk) || passportOk === false);
   if (!b) { return; }
   setText("#passport-kicker", `Consign Credit Passport #${b.passport_seq}`);
   setText("#passport-shop-name", cleanName(b.subject.name || b.subject.shop));
@@ -209,6 +223,20 @@ $("#pcheck").onclick = async () => {
 
 // ---------- controls (the pack binds these ids to the hooks) ----------
 async function checkAll() {
+  if (!current) {
+    $("#btn-verify-chain").disabled = true;
+    $("#btn-tamper-toggle").disabled = true;
+    setText("#check-chain-status", "—");
+    setText("#check-chain-meta", "No ledger loaded");
+    setText("#check-fiber-count", "0");
+    $("#chain-list").innerHTML = '<div class="empty-state">No public ledger yet. Sign in as a shop or distributor, or paste a passport below.</div>';
+    $("#anch").innerHTML = '<p class="sub">No ledger selected.</p>';
+    paintBanner();
+    if (lastPassport) await showPassport(lastPassport);
+    return;
+  }
+  $("#btn-verify-chain").disabled = false;
+  $("#btn-tamper-toggle").disabled = false;
   try {
     await checkChain();
     await checkAnchors();

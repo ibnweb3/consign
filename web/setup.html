@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin="anonymous" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#0f5f4a" />
   <link rel="stylesheet" href="/consign-ui.css" />
@@ -21,23 +22,24 @@
     <div class="page-head">
       <div>
         <h1 class="page-title">Set up Consign</h1>
-        <p class="page-sub">Three quick steps so sales can be paid over Fiber. This only needs doing once.</p>
+        <p class="page-sub">Three quick steps to get Fiber payments running (plus optional Telegram alerts).</p>
       </div>
     </div>
+    <div class="msg warn" id="mode-note" hidden style="margin-bottom:16px"></div>
     <section class="card" style="margin-bottom:16px">
       <div class="card-header"><h2 class="card-title">1. Get test CKB</h2></div>
       <p class="sub">This copy runs on the CKB test network, so the money is free. Your two Fiber wallets and your anchor wallet each need some. The faucet allows one claim per wallet per day, and funds arrive in about a minute.</p>
-      <div id="wallets" class="stack-md" style="margin-top:12px"></div>
+      <div id="wallets" class="stack-md" style="margin-top:12px"><p class="sub">Checking wallet balances…</p></div>
     </section>
     <section class="card" style="margin-bottom:16px">
       <div class="card-header"><h2 class="card-title">2. Open the payment channel</h2></div>
       <p class="sub">The channel lets the till pay your distributor node instantly, with no blockchain fee per sale. It needs the till wallet to hold at least 520 CKB. Opening takes about two minutes.</p>
-      <div id="channel" style="margin-top:12px"></div>
+      <div id="channel" style="margin-top:12px"><p class="sub">Checking channel status…</p></div>
     </section>
     <section class="card" style="margin-bottom:16px">
       <div class="card-header"><h2 class="card-title">Optional: Telegram alerts</h2></div>
       <p class="sub">Get delivery, sale and missing-stock alerts in Telegram, and co-sign deliveries with a tap. Create a bot in Telegram with @BotFather (send /newbot), then paste its token here. Skip this if you do not want it.</p>
-      <div id="tg" style="margin-top:12px"></div>
+      <div id="tg" style="margin-top:12px"><p class="sub">Checking Telegram bot status…</p></div>
     </section>
     <section class="card" id="finish">
       <div class="card-header"><h2 class="card-title">3. Create your distributor account</h2></div>

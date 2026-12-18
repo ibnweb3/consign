@@ -74,6 +74,8 @@ async function run() {
     $("#setup-card").hidden = !isOwner;
     if (!isOwner) return;
     $("#mode-group").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+    const demoBtn = $("#mode-group button[data-mode='demo']");
+    if (demoBtn) demoBtn.textContent = state?.install ? "This PC's till" : "Demo shop";
     const set = (id, st, text) => { $(id).dataset.state = st; const t = $(`${id}-status`); if (t) t.textContent = text; };
     const demo = mode === "demo";
     $("#btn-start-node").hidden = demo; $("#btn-faucet-link").hidden = demo; $("#btn-faucet-claim").hidden = demo; $("#btn-open-channel").hidden = demo;
@@ -107,8 +109,17 @@ async function run() {
     $("#opsbox").hidden = !waiting.length;
     $("#ops").innerHTML = waiting.map((o) => `<tr><td>${o.type === "COUNT" ? `Blind count by ${esc(actorName(o.by))}: ${o.fields.variance_units ? `${o.fields.variance_units} unit(s) short (${o.fields.counted.filter((c) => c.class).map((c) => `${esc(skuName(c.sku, s.items))}: ${esc(REASON_LABEL[c.class] || c.class)}`).join(", ")})` : "everything matches"}` : `Delivery of ${o.fields.qty} × ${esc(skuName(o.fields.sku, s.items))}, ${o.fields.wholesale_value} tu${o.fields.batch ? `, batch ${esc(o.fields.batch)}` : ""}${o.fields.expiry ? `, expires ${esc(o.fields.expiry)}` : ""}`}</td>
       <td class="n"><button type="button" class="btn btn-sm" data-ack="${o.id}">Co-sign</button> <button type="button" class="btn btn-sm" data-rej="${o.id}">Reject</button></td></tr>`).join("");
-    $("#retbox").hidden = false;
-    if (!$("#rsku").options.length) $("#rsku").innerHTML = s.items.map((i) => `<option value="${i.sku}">${esc(i.name)}</option>`).join("");
+    const retItems = s.items.filter((i) => i.expected_on_shelf > 0);
+    $("#retbox").hidden = !retItems.length;
+    if (retItems.length) {
+      const prevSku = $("#rsku").value;
+      const sig = retItems.map((i) => i.sku).join(",");
+      if ($("#rsku").dataset.sig !== sig) {
+        $("#rsku").dataset.sig = sig;
+        $("#rsku").innerHTML = retItems.map((i) => `<option value="${i.sku}">${esc(i.name)}</option>`).join("");
+        if (retItems.some((i) => i.sku === prevSku)) $("#rsku").value = prevSku;
+      }
+    }
     const open = s.items.filter((i) => i.open > 0), sig = JSON.stringify(open.map((i) => [i.sku, i.open, busy, channelReady(), online()]));
     $("#settle").hidden = !open.length;
     if (sig !== settleSig) {
@@ -161,7 +172,7 @@ async function run() {
   function render() {
     const s = state; if (!s) return;
     $("#title").textContent = `Shop Till · ${cleanName(s.shop.name)}`;
-    UI.setConnectionStatus(online() && (mode === "own" ? own.peerOk : s.channel?.ok !== false) ? "online" : "offline", online() ? (mode === "own" ? (own.peerOk ? "Own node connected" : "Own node starting") : "Demo shop node") : "No signal");
+    UI.setConnectionStatus(online() && (mode === "own" ? own.peerOk : s.channel?.ok !== false) ? "online" : "offline", online() ? (mode === "own" ? (own.peerOk ? "Own node connected" : "Own node starting") : (s.install ? "Local till node" : "Demo shop node")) : "No signal");
     renderSetup(); renderOwner(); renderOps(); renderGrid(); renderCheckout(); showReceipt();
     const net = $("#net"); net.textContent = online() ? "Online" : "No signal: sales are queued"; net.className = `badge ${online() ? "badge-live" : "badge-danger"}`;
     $("#qbox").hidden = !queue.length; $("#qcap").textContent = s.offline_cap_units;

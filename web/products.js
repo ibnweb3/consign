@@ -1,5 +1,5 @@
 // Products and stock: the distributor's catalog. Add a product (POST /api/catalog) and send stock to the shop (POST /api/restock).
-import { api, $, esc, boot, say, toast, openSheet, closeSheet, prodArt, UI, humanError } from "/common.js";
+import { api, $, esc, boot, say, toast, openSheet, closeSheet, prodArt, UI, cleanName, humanError } from "/common.js";
 const me = await boot("products.html", ["distributor_admin"]);
 if (me) {
   const CATS = { drinks: ["🥤", "Drinks"], snacks: ["🍪", "Snacks"], food: ["🍚", "Food"], household: ["🧼", "Household"], care: ["🧴", "Personal care"], other: ["📦", "Other"] };
@@ -9,6 +9,7 @@ if (me) {
   function draw() {
     const frozen = s.items.some((i) => i.open > 0);
     UI.setConnectionStatus(s.channel?.ok ? "online" : "offline", s.channel?.ok ? `${s.channel.ready} channel${s.channel.ready === 1 ? "" : "s"} ready` : "Fiber offline");
+    $(".page-sub").textContent = `${cleanName(s.shop.name)} · Add what you distribute, then send stock.`;
     $("#products-freeze").hidden = !frozen;
     const value = s.items.reduce((a, i) => a + i.expected_on_shelf * i.wholesale, 0);
     $("#strip").innerHTML = [["Products", s.items.length, "in your catalog"], ["Stock value", `${value} tu`, "unpaid, at wholesale"], ["Room to restock", `${Math.max(0, s.score.limit - s.exposure - s.other_exposure)} tu`, frozen ? "frozen: missing stock" : `credit limit ${s.score.limit} tu`]]

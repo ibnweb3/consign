@@ -127,7 +127,11 @@ async function bootInner(active, allowed = ["*"], publicOk = false) {
   let me = null;
   if (tok()) { try { me = await api("/api/me"); } catch { sessionStorage.removeItem("consign-token"); } }
   const role = me?.user.role;
-  const links = PAGES.filter(([h, , , r]) => !me ? (publicOk && h === "verify.html") : r.includes("*") || r.includes(role));
+  const links = PAGES.filter(([h, , , r]) => {
+    if (!me) return publicOk && h === "verify.html";
+    if (role === "distributor_admin" && !me.ledgers.length) return h === "index.html" || h === "verify.html";
+    return r.includes("*") || r.includes(role);
+  });
   if (me) {
     const cur = getLedger();
     if (!me.ledgers.find((l) => l.id === cur)) sessionStorage.setItem("consign-ledger", me.ledgers[0]?.id || "");
@@ -154,52 +158,70 @@ async function bootInner(active, allowed = ["*"], publicOk = false) {
   UI.positionNavPill(); document.fonts?.ready.then(UI.positionNavPill); setTimeout(UI.positionNavPill, 80);
   if (me) UI.setConnectionStatus("pending", "Signed in");
   if (me) {
+    const tgSub = role === "shop_cashier"
+      ? "Get sale and stock alerts in Telegram. No password is shared."
+      : "Get alerts and co-sign deliveries from Telegram. No password is shared.";
     const openAccount = () => {
       openSheet("Account", `<div><div class="card-eyebrow">Signed in as</div><div style="font-weight:800;font-size:15px;margin-top:4px">${esc(cleanName(me.user.label))}</div><div class="sub">${esc(ROLE_NAME[role])}</div></div>
-        ${role === "distributor_admin" && !isDemoUser(me.user.id) ? `<div><div class="card-eyebrow">Invite code for your shops</div><div class="mono" style="font-weight:800;font-size:22px;margin-top:4px;letter-spacing:.06em">${esc(me.user.dist)}</div><div class="sub">Shops enter this on the sign-in page under "Join as a shop".</div></div>` : ""}
-        ${me.ledgers.length ? `<div class="field"><label for="ledgersel">Shop and distributor</label><select class="select" id="ledgersel">${me.ledgers.map((l) => `<option value="${esc(l.id)}" ${l.id === getLedger() ? "selected" : ""}>${esc(cleanName(l.shop))} with ${esc(cleanName(l.dist))}</option>`).join("")}</select></div>` : ""}
-        ${role !== "funder" && role !== "field_rep" ? '<div id="tg-box" class="stack-sm"><div class="card-eyebrow">Telegram alerts</div><div class="sub" id="tg-text">Checking…</div><div class="row-inline" id="tg-actions"></div></div>' : ""}
+        ${role === "distributor_admin" && !isDemoUser(me.user.id) ? `<div class="account-section"><div class="card-eyebrow">Invite code for your shops</div><div class="row-inline" style="margin-top:4px"><span class="mono" style="font-weight:800;font-size:22px;letter-spacing:.06em">${esc(me.user.dist)}</span><button type="button" class="copy-btn" data-copy="${esc(me.user.dist)}">Copy</button></div><div class="sub">Shops enter this on the sign-in page under "Join as a shop".</div></div>` : ""}
+        ${me.ledgers.length ? `<div class="field account-section"><label for="ledgersel">Shop and distributor</label><select class="select" id="ledgersel">${me.ledgers.map((l) => `<option value="${esc(l.id)}" ${l.id === getLedger() ? "selected" : ""}>${esc(cleanName(l.shop))} with ${esc(cleanName(l.dist))}</option>`).join("")}</select></div>` : ""}
+        ${role !== "funder" && role !== "field_rep" ? '<div id="tg-box" class="stack-sm account-section"><div class="card-eyebrow">Telegram alerts</div><div class="sub" id="tg-text">Checking…</div><div class="row-inline" id="tg-actions"></div></div>' : ""}
         ${isDemoUser(me.user.id) ? '<p class="sub">Testnet demo using a shared public password.</p>' : ""}`,
         `<button class="btn btn-danger" id="signout">Sign out</button>`);
       const ls = $("#ledgersel"); if (ls) ls.onchange = (e) => { sessionStorage.setItem("consign-ledger", e.target.value); location.reload(); };
       $("#signout").onclick = signOut;
-      if ($("#tg-box")) setupTelegram();
+      if ($("#tg-box")) setupTelegram(false);
     };
-    async function setupTelegram() {
+    async function setupTelegram(checking = false, keepLink = null) {
       const text = $("#tg-text"), acts = $("#tg-actions");
+      if (!text || !acts || !text.isConnected) return;
       try {
         const t = await api("/api/telegram");
-        if (!t.enabled) { text.textContent = "Not set up on this server yet."; return; }
+        if (!text.isConnected) return;
+        if (!t.enabled) { text.textContent = "Not set up on this server yet."; acts.innerHTML = ""; return; }
         if (t.linked) {
           text.textContent = "Connected. You get delivery, sale and missing-stock alerts in Telegram.";
           acts.innerHTML = '<button type="button" class="btn btn-sm" id="tg-off">Disconnect</button>';
-          $("#tg-off").onclick = async () => { await api("/api/telegram/unlink", {}); setupTelegram(); };
+          $("#tg-off").onclick = async () => {
+            const btn = $("#tg-off"); btn.disabled = true;
+            try { await api("/api/telegram/unlink", {}); toast("Telegram disconnected."); await setupTelegram(false); }
+            catch (e) { toast(humanError(e), true); if (btn.isConnected) btn.disabled = false; }
+          };
+        } else if (checking && keepLink) {
+          text.textContent = "Not linked yet — open the link and tap Start in Telegram, then tap I connected again.";
+          acts.innerHTML = `<a class="btn-graphic" target="_blank" rel="noopener" href="${esc(keepLink)}">Open @${esc(t.bot)}</a><button type="button" class="btn" id="tg-done">I connected</button>`;
+          $("#tg-done").onclick = () => setupTelegram(true, keepLink);
         } else {
-          text.textContent = "Get alerts and co-sign deliveries from Telegram. No password is shared.";
+          text.textContent = tgSub;
           acts.innerHTML = '<button type="button" class="btn-graphic" id="tg-on">Connect Telegram</button>';
           $("#tg-on").onclick = async () => {
+            const btn = $("#tg-on"); btn.disabled = true;
             try {
               const c = await api("/api/telegram/code", {});
+              if (!text.isConnected) return;
               text.textContent = "Open the link, then press Start in Telegram. It works once and expires in " + c.expires_minutes + " minutes.";
-              acts.innerHTML = '<a class="btn-graphic" target="_blank" rel="noopener" id="tg-link">Open @' + esc(t.bot) + '</a><button type="button" class="btn btn-sm" id="tg-done">I connected</button>';
+              acts.innerHTML = '<a class="btn-graphic" target="_blank" rel="noopener" id="tg-link">Open @' + esc(t.bot) + '</a><button type="button" class="btn" id="tg-done">I connected</button>';
               $("#tg-link").href = c.link;
-              $("#tg-done").onclick = setupTelegram;
-            } catch (e) { toast(e.message, true); }
+              $("#tg-done").onclick = () => setupTelegram(true, c.link);
+            } catch (e) { toast(humanError(e), true); if (btn.isConnected) btn.disabled = false; }
           };
         }
-      } catch { text.textContent = "Could not check Telegram right now."; }
+      } catch { if (text.isConnected) text.textContent = "Could not check Telegram right now."; }
     }
     $("#whoBtn").onclick = openAccount;
   }
   if (!me && publicOk) return { user: null, ledgers: [] };
   if (!me || !(allowed.includes("*") || allowed.includes(role))) { await signInCard(me, allowed); return null; }
   if (role === "distributor_admin" && !me.ledgers.length && active !== "verify.html") {
+    document.title = "Consign – Invite your first shop";
+    UI.setConnectionStatus("online", "Ready — share invite code");
     $("main").innerHTML = `<div class="login-wrap"><section class="card" style="padding:24px"><div class="card-eyebrow">Getting started</div><h1 class="page-title" style="margin-top:4px">Welcome, ${esc(me.user.label.match(/\(([^)]+)\)/)?.[1] || first)}</h1>
       <p class="sub">You have no shops yet. Give this invite code to your first shop. They open Consign, choose "Join as a shop" and enter it.</p>
       <div class="mono" id="invite" style="font-weight:800;font-size:30px;letter-spacing:.08em;margin:14px 0">${esc(me.user.dist)}</div>
-      <div class="row-inline"><button type="button" class="btn-graphic" id="copy-invite">Copy invite code</button></div>
-      <ol class="sub" style="margin:16px 0 0;padding-left:18px;display:grid;gap:6px"><li>The shop joins with your code and gets its own ledger with you.</li><li>You add your products, then send them stock. The shop signs to confirm it arrived.</li><li>Each sale the shop rings up pays you wholesale over Fiber.</li></ol></section></div>`;
-    $("#copy-invite").onclick = async () => { try { await navigator.clipboard.writeText(me.user.dist); toast("Invite code copied."); } catch { toast("Select the code and copy it.", true); } };
+      <div class="row-inline"><button type="button" class="btn-graphic" id="copy-invite">Copy invite code</button><button type="button" class="btn" id="refresh-shops">Check for shops</button></div>
+      <ol class="sub" style="margin:16px 0 0;padding-left:18px;display:grid;gap:6px"><li>The shop joins with your code and gets its own ledger with you.</li><li>Once your first shop joins, refresh this page to open your dashboard, add products, and send stock.</li><li>Each sale the shop rings up pays you wholesale over Fiber.</li></ol></section></div>`;
+    $("#copy-invite").onclick = () => UI.copyText(me.user.dist, $("#copy-invite"));
+    $("#refresh-shops").onclick = () => location.reload();
     return null;
   }
   return me;
@@ -207,6 +229,7 @@ async function bootInner(active, allowed = ["*"], publicOk = false) {
 
 async function signInCard(me, allowed) {
   const main = $("main");
+  document.title = me ? "Consign – Wrong role" : "Consign – Sign in";
   if (me) {
     main.innerHTML = `<div class="login-wrap"><section class="card" style="padding:24px"><div class="card-eyebrow">Wrong page for your role</div><h1 class="page-title" style="margin-top:4px">This page is not for you</h1>
       <p class="sub">You are signed in as ${esc(ROLE_NAME[me.user.role])}. This page is for: ${allowed.map((r) => ROLE_NAME[r] || r).join(", ")}.</p>
@@ -218,19 +241,19 @@ async function signInCard(me, allowed) {
   const field = (id, label, attrs = "") => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" ${attrs}></div>`;
   main.innerHTML = `<div class="login-wrap"><section class="card" style="padding:24px"><div class="card-eyebrow">Welcome</div><h1 class="page-title" style="margin-top:4px">Consign</h1>
     <p class="sub">Leave stock with a shop on credit. The shop pays wholesale on each sale, over Fiber.</p>
-    <div class="filter-row" role="tablist" style="margin:14px 0"><button type="button" class="chip" data-t="in" aria-pressed="true">Sign in</button><button type="button" class="chip" data-t="dist" aria-pressed="false">New distributor</button><button type="button" class="chip" data-t="shop" aria-pressed="false">Join as a shop</button></div>
-    <form id="f-in" class="stack-md" data-panel="in">${field("in-u", "Username", 'autocomplete="username" required')}${field("in-p", "Password", 'type="password" autocomplete="current-password" required')}<button type="submit" class="btn-graphic">Sign in</button></form>
-    <form id="f-dist" class="stack-md" data-panel="dist" hidden><p class="sub">Create the account for your distribution business. You get an invite code to give your shops.</p>${field("d-b", "Business name", 'autocomplete="organization" maxlength="60" required')}${field("d-u", "Choose a username", 'autocomplete="username" required')}${field("d-p", "Choose a password (8+ characters)", 'type="password" autocomplete="new-password" minlength="8" required')}<button type="submit" class="btn-graphic">Create distributor account</button></form>
-    <form id="f-shop" class="stack-md" data-panel="shop" hidden><p class="sub">Your distributor gives you an invite code. Enter it to open your shop's ledger with them.</p>${field("s-c", "Distributor invite code", 'autocomplete="off" spellcheck="false" required')}${field("s-n", "Shop name", 'maxlength="60" required')}${field("s-u", "Choose a username", 'autocomplete="username" required')}${field("s-p", "Choose a password (8+ characters)", 'type="password" autocomplete="new-password" minlength="8" required')}<button type="submit" class="btn-graphic">Open my shop</button></form>
+    <div class="filter-row auth-tabs" role="tablist" style="margin:14px 0"><button type="button" class="chip" role="tab" data-t="in" aria-selected="true" aria-pressed="true">Sign in</button><button type="button" class="chip" role="tab" data-t="dist" aria-selected="false" aria-pressed="false">New distributor</button><button type="button" class="chip" role="tab" data-t="shop" aria-selected="false" aria-pressed="false">Join as a shop</button></div>
+    <form id="f-in" class="stack-md" data-panel="in">${field("in-u", "Username", 'autocomplete="username" autocapitalize="none" spellcheck="false" required')}${field("in-p", "Password", 'type="password" autocomplete="current-password" required')}<button type="submit" class="btn-graphic">Sign in</button></form>
+    <form id="f-dist" class="stack-md" data-panel="dist" hidden><p class="sub">Create the account for your distribution business. You get an invite code to give your shops.</p>${field("d-b", "Business name", 'autocomplete="organization" maxlength="60" placeholder="e.g. Northgate Wholesale" required')}${field("d-u", "Choose a username", 'autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" title="3 to 24 letters, numbers, or underscores" placeholder="e.g. northgate_admin" required')}${field("d-p", "Choose a password (8+ characters)", 'type="password" autocomplete="new-password" minlength="8" required')}<button type="submit" class="btn-graphic">Create distributor account</button></form>
+    <form id="f-shop" class="stack-md" data-panel="shop" hidden><p class="sub">Your distributor gives you an invite code. Enter it to open your shop's ledger with them.</p>${field("s-c", "Distributor invite code", 'autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. D4F2A1" required')}${field("s-n", "Shop name", 'maxlength="60" placeholder="e.g. Mama Ngozi Provisions" required')}${field("s-u", "Choose a username", 'autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" title="3 to 24 letters, numbers, or underscores" placeholder="e.g. mama_ngozi" required')}${field("s-p", "Choose a password (8+ characters)", 'type="password" autocomplete="new-password" minlength="8" required')}<button type="submit" class="btn-graphic">Open my shop</button></form>
     <div class="msg" id="lm" hidden role="status" style="margin-top:10px"></div>
     <details style="margin-top:18px"><summary class="sub" style="cursor:pointer;font-weight:700">Just looking? Try the public demo</summary>
-      <p class="sub" style="margin-top:10px">Every demo role shares one public testnet password, filled in below.</p>
+      <p class="sub" style="margin-top:10px">Pick any demo role below to sign in (shared testnet password: <code>${esc(demo.password)}</code>).</p>
       <form id="f-demo"><div class="demo-who" role="group" aria-label="Demo users">${demo.users.map((u, i) => `<button type="button" class="pick" data-u="${u.id}" aria-pressed="${i === 0}">${esc(cleanName(u.label))}<small>${esc(sub[u.role] || ROLE_NAME[u.role])}</small></button>`).join("")}</div>
-      <input type="hidden" id="lu" value="${demo.users[0]?.id || ""}"><input type="hidden" id="lp" value="${esc(demo.password)}"><button type="submit" class="btn">Enter the demo</button></form></details>
+      <input type="hidden" id="lu" value="${demo.users[0]?.id || ""}"><input type="hidden" id="lp" value="${esc(demo.password)}"><button type="submit" class="btn-graphic" style="margin-top:8px">Enter the demo</button></form></details>
     <p class="sub" style="margin-top:14px;text-align:center"><a href="/verify.html" class="text-link">Or open the public passport verifier (no sign-in needed) →</a></p></section></div>`;
   if (!demo.users.length) main.querySelector("details")?.remove();
   const panels = [...main.querySelectorAll("[data-panel]")], chips = [...main.querySelectorAll("[data-t]")];
-  chips.forEach((c) => c.onclick = () => { chips.forEach((x) => x.setAttribute("aria-pressed", String(x === c))); panels.forEach((p) => { p.hidden = p.dataset.panel !== c.dataset.t; }); $("#lm").hidden = true; });
+  chips.forEach((c) => c.onclick = () => { chips.forEach((x) => { const on = x === c; x.setAttribute("aria-pressed", String(on)); x.setAttribute("aria-selected", String(on)); }); panels.forEach((p) => { p.hidden = p.dataset.panel !== c.dataset.t; }); $("#lm").hidden = true; });
   main.querySelectorAll(".demo-who .pick").forEach((b) => b.onclick = () => { $("#lu").value = b.dataset.u; main.querySelectorAll(".demo-who .pick").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
   const submit = (form, path, bodyOf) => form.onsubmit = async (e) => {
     e.preventDefault();
