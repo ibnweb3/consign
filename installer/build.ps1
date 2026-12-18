@@ -6,7 +6,7 @@ $build = Join-Path $here "build"; $stage = Join-Path $build "stage"; $pack = Joi
 if (-not $Reuse) { Remove-Item $build -Recurse -Force -ErrorAction SilentlyContinue }
 $null = New-Item -ItemType Directory -Force -Path $stage, $pack, $dist
 if (-not $Reuse) {
-foreach ($f in "server.mjs", "ledger.mjs", "fiber.mjs", "anchor.mjs", "package.json", "package-lock.json", "vite.config.js") { Copy-Item (Join-Path $app $f) $stage }
+foreach ($f in "server.mjs", "ledger.mjs", "fiber.mjs", "anchor.mjs", "telegram.mjs", "package.json", "package-lock.json", "vite.config.js") { Copy-Item (Join-Path $app $f) $stage }
 robocopy (Join-Path $app "web") (Join-Path $stage "web") /E /XD .blk /NFL /NDL /NJH /NJS /NP | Out-Null
 robocopy (Join-Path $app "node_modules") (Join-Path $stage "node_modules") /E /XD .vite .cache /NFL /NDL /NJH /NJS /NP | Out-Null
 $null = New-Item -ItemType Directory -Force -Path (Join-Path $stage "node"), (Join-Path $stage "fnn")
