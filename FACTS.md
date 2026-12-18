@@ -8,10 +8,12 @@
 - Unpaid stock at every distributor counts against one shop's limit (debt stacking blocked).
 - Restocks, counts, returns and the variances they create are signed by both distributor and shop (ed25519). The Verify page re-checks every hash and signature in the browser.
 - Log roots are anchored on CKB testnet in small cells. The Verify page recomputes the Merkle root and compares it with the on-chain data.
+- Privacy of the anchor: the chain gets a keyed tag (HMAC with the anchor key), the log length, the Merkle root and the previous anchor tx. No distributor or shop id, no names, no amounts. The log length shows how busy a shop is, and the anchor wallet shows when anchors are published; both are public.
+- Products: the distributor adds products (name, category, wholesale and retail price, barcode) from the Products page; new stock goes through the same co-signed restock and credit-limit stop.
 - Double-entry journal and invariant checks (debits = credits, journal = unpaid stock, no duplicate payment hash, units reconcile) run on every write, nightly, and on the funder page.
 - Blind counts (no expected number on the rep screen), shelf-photo SHA-256 in the log, reasons, 2% spoilage tolerance, partial settlement, returns, batch and expiry, probation tier, recency decay, hysteresis, spot-check flag.
 - Offline till queue in IndexedDB; queued sales change nothing until Fiber confirms.
-- Tests: `node --test ledger.test.mjs` (18 pure tests), `node --test chaos.test.mjs` (16 live tests against the real nodes; needs the server running with ALLOW_RESET=1).
+- Tests: `node --test ledger.test.mjs` (19 pure tests), `node --test chaos.test.mjs` (17 live tests against the real nodes; needs the server running with ALLOW_RESET=1).
 
 ## What is simulated or not done (say so in the README)
 - Customer sales are staged ("Demo customer"). The seed history is mock and labelled.
@@ -25,3 +27,6 @@
 - Only the demo distributor B has no public tunnel, so browser shops can only join distributor A.
 - No fiat or naira cash-out, no licensing, one funder.
 - Public demo passwords on purpose (testnet). The demo works only while the laptop, the four nodes and the tunnels are up.
+- Installer: Start-Consign.bat starts the four nodes and the server from the folder on one Windows PC. It is not yet a one-download installer: the node programs are not bundled, and there is no first-run setup page.
+- The product catalog is shared by all distributors in this demo.
+- Records are not stored on Fiber (it only moves payments). CKB holds the anchors, not the full records.
