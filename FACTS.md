@@ -27,6 +27,7 @@
 - Only the demo distributor B has no public tunnel, so browser shops can only join distributor A.
 - No fiat or naira cash-out, no licensing, one funder.
 - Public demo passwords on purpose (testnet). The demo works only while the laptop, the four nodes and the tunnels are up.
-- Installer: Start-Consign.bat starts the four nodes and the server from the folder on one Windows PC. It is not yet a one-download installer: the node programs are not bundled, and there is no first-run setup page.
+- Installer: installer\build.ps1 builds installer\dist\Consign-Setup.exe (about 98 MB, Windows IExpress self-extractor, unsigned so SmartScreen will warn). It installs the app, a Node runtime and the Fiber node program under %LOCALAPPDATA%\Programs\Consign, adds a desktop icon, and on first run makes two NEW Fiber nodes (distributor and till) with their own keys. A setup page gets test CKB from the faucet, opens the till-to-distributor channel, then you create the distributor account. Tested on a clean folder: fresh nodes, faucet, channel, a real Fiber sale and a CKB anchor all worked.
+- Installed edition limits: the till node pays for all shops (one shared node, not one per shop); no funder node, so funder payouts stay owed; shops on the same Wi-Fi reach it at the PC's local address; no auto-update; passwords for the nodes sit in a local file; the install has not been tried on a second computer.
 - The product catalog is shared by all distributors in this demo.
 - Records are not stored on Fiber (it only moves payments). CKB holds the anchors, not the full records.

@@ -689,7 +689,12 @@ const routes = {
     if (st.channel.ready || st.channel.pending) throw httpErr(409, "A channel is already open or opening.");
     if ((st.till.ckb ?? 0) < st.min_channel_ckb) throw httpErr(409, `The till wallet needs at least ${st.min_channel_ckb} CKB first. Use "Get test CKB".`);
     try { await rpc("shop", "connect_peer", { address: `/ip4/127.0.0.1/tcp/${process.env.DIST_P2P_PORT || 8248}/p2p/${peerIdOf(st.dist.pubkey)}` }); } catch { /* may already be connected */ }
-    const r = await rpc("shop", "open_channel", { pubkey: st.dist.pubkey, funding_amount: "0xBA43B7400", public: false });
+    let r, last;
+    for (let i = 0; i < 8 && !r; i++) { // the two nodes need a moment after connecting before they have swapped features
+      try { r = await rpc("shop", "open_channel", { pubkey: st.dist.pubkey, funding_amount: "0xBA43B7400", public: false }); }
+      catch (e) { last = e; await new Promise((ok) => setTimeout(ok, 1500)); }
+    }
+    if (!r) throw httpErr(503, `The nodes could not connect yet (${String(last?.message || last).slice(0, 90)}). Try again in a few seconds.`);
     return { opened: r.temporary_channel_id };
   }),
   // till
