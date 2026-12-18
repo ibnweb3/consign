@@ -18,7 +18,9 @@ export function makeAnchorKit(dataDir) {
   const address = async () => (await signer.getRecommendedAddress());
   const balance = async () => Number(await signer.getBalance()) / 1e8;
   async function publish({ dist, shop, height, root, prev }) {
-    const body = JSON.stringify({ v: 1, d: dist, s: shop, h: height, r: root, p: prev || null });
+    // The public chain gets a keyed tag, not the distributor or shop id. Only the holder of the anchor key can link a tag to a shop.
+    const tag = crypto.createHmac("sha256", key).update(`${dist}:${shop}`).digest("hex").slice(0, 32);
+    const body = JSON.stringify({ v: 2, t: tag, h: height, r: root, p: prev || null });
     const lock = (await signer.getRecommendedAddressObj()).script;
     const tx = ccc.Transaction.from({ outputs: [{ lock }], outputsData: [ccc.hexFrom(ccc.bytesFrom(body, "utf8"))] });
     await tx.completeInputsByCapacity(signer);
