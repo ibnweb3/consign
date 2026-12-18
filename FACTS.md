@@ -32,4 +32,4 @@
 - The product catalog is shared by all distributors in this demo.
 - Records are not stored on Fiber (it only moves payments). CKB holds the anchors, not the full records.
 
-- Telegram bot: @ConsignOnFiber_Bot, long polling from the server (no public address needed). Token in data/telegram-token.txt (git-ignored). Link by one-time code from Account > Connect Telegram. Alerts: delivery waiting, delivery confirmed, real sale, missing stock. Commands /stock /owed /score /pending /unlink; Co-sign and Reject buttons. Only runs while the PC is on. Not in the installer build yet.
+- Telegram bot: @ConsignOnFiber_Bot, long polling from the server (no public address needed). Token in data/telegram-token.txt (git-ignored). Link by one-time code from Account > Connect Telegram. Alerts: delivery waiting, delivery confirmed, real sale, missing stock. Commands /stock /owed /score /pending /unlink; Co-sign and Reject buttons. Only runs while the PC is on. In the installer, the setup page has an optional token box (own bot from @BotFather); token is never packaged.

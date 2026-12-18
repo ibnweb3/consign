@@ -582,7 +582,7 @@ async function walletOf(node) {
 }
 const lanUrls = () => Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === "IPv4" && !i.internal).map((i) => `http://${i.address}:${PORT}`);
 async function setupStatus() {
-  const out = { install: INSTALL, dist: null, till: null, anchor: null, channel: { ready: 0, pending: 0 }, has_account: ACC.users.length > 0, lan: lanUrls(), min_channel_ckb: 520 };
+  const out = { install: INSTALL, dist: null, till: null, anchor: null, channel: { ready: 0, pending: 0 }, has_account: ACC.users.length > 0, telegram: { enabled: typeof bot !== "undefined" && !!bot, bot: TG_NAME }, lan: lanUrls(), min_channel_ckb: 520 };
   try { out.dist = await walletOf("A"); } catch { /* node not up yet */ }
   try { out.till = await walletOf("shop"); } catch { /* node not up yet */ }
   try { out.anchor = { address: await anchorKit.address(), ckb: await anchorKit.balance() }; } catch { /* chain unreachable */ }
@@ -634,7 +634,7 @@ const pub = null;
 
 // ---------- Telegram bot (starts only when a bot token is present) ----------
 // Put the token from @BotFather in data/telegram-token.txt (or the TELEGRAM_BOT_TOKEN variable). Without it the app works as before.
-const TG_NAME = process.env.TELEGRAM_BOT_NAME || "ConsignOnFiber_Bot";
+let TG_NAME = process.env.TELEGRAM_BOT_NAME || "ConsignOnFiber_Bot";
 const tgToken = (process.env.TELEGRAM_BOT_TOKEN || (() => { try { return fs.readFileSync(file("telegram-token.txt"), "utf8"); } catch { return ""; } })()).trim();
 const userName = (u) => u.label.match(/\(([^)]+)\)/)?.[1] || u.label;
 const plain = (s) => String(s).replace(/\s*\[Mock identity\]/g, "");
@@ -687,7 +687,8 @@ const tgApi = {
     return out;
   },
 };
-const bot = tgToken ? createBot({ dataDir: DATA, token: tgToken, botName: TG_NAME, apiBase: process.env.TELEGRAM_API_BASE || undefined, api: tgApi, log: (...a) => console.log(...a) }) : null;
+const makeBot = (token, name) => createBot({ dataDir: DATA, token, botName: name, apiBase: process.env.TELEGRAM_API_BASE || undefined, api: tgApi, log: (...a) => console.log(...a) });
+let bot = tgToken ? makeBot(tgToken, TG_NAME) : null;
 
 const routes = {
   "POST /api/login": R(pub, async ({ body }) => {
@@ -734,6 +735,17 @@ const routes = {
     return { ok: true };
   }),
   "GET /api/setup": R(pub, async () => setupStatus()),
+  "POST /api/setup/telegram": R(pub, async ({ body }) => {
+    if (!INSTALL) throw httpErr(403, "Setup runs only on an installed copy.");
+    if (bot) throw httpErr(409, "A Telegram bot is already connected. To change it, delete telegram-token.txt in the data folder and restart.");
+    const token = String(body.token || "").trim();
+    if (!/^\d{6,12}:[\w-]{30,60}$/.test(token)) throw httpErr(400, "That does not look like a bot token. It looks like 123456789:AAH... and comes from @BotFather.");
+    let j; try { j = await (await fetch(`https://api.telegram.org/bot${token}/getMe`, { signal: AbortSignal.timeout(10000) })).json(); } catch { throw httpErr(503, "Could not reach Telegram. Check the internet and try again."); }
+    if (!j.ok) throw httpErr(400, "Telegram did not accept that token. Copy it again from @BotFather.");
+    fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(file("telegram-token.txt"), token + "\n");
+    TG_NAME = j.result.username; bot = makeBot(token, TG_NAME); bot.start();
+    return { ok: true, bot: TG_NAME };
+  }),
   "POST /api/setup/fund": R(pub, async ({ body }) => {
     if (!INSTALL) throw httpErr(403, "Setup runs only on an installed copy.");
     const st = await setupStatus(), address = { till: st.till?.address, dist: st.dist?.address, anchor: st.anchor?.address }[body.who];

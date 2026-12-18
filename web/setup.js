@@ -29,10 +29,19 @@ function draw() {
       ? '<span class="badge badge-neutral">Opening…</span> <span class="sub">This takes about two minutes. You can leave this page open.</span>'
       : `<button type="button" class="btn-graphic" id="open-ch" ${tillOk ? "" : "disabled"}>Open channel</button>${tillOk ? "" : '<span class="sub" style="margin-left:10px">Fund the till wallet first.</span>'}`;
   $("#lan").innerHTML = st.lan.length ? `Shops on the same Wi-Fi can open <b>${st.lan.map(esc).join("</b> or <b>")}</b> in their browser.` : "";
+  const tg = $("#tg");
+  if (st.telegram?.enabled) tg.innerHTML = `<span class="badge badge-ok">Connected</span> <span class="sub">Bot @${esc(st.telegram.bot)}. After you create your account, open Account and choose Connect Telegram.</span>`;
+  else if (!tg.querySelector("input")) tg.innerHTML = '<div class="field"><label for="tg-token">Bot token</label><input class="input" id="tg-token" type="password" autocomplete="off" spellcheck="false" placeholder="123456789:AAH..."></div><div class="row-inline"><button type="button" class="btn-graphic" id="tg-save">Connect bot</button></div>';
   $("#go").textContent = st.has_account ? "Go to sign in" : "Create my account";
 }
 async function refresh() { try { st = await api("/api/setup"); draw(); } catch (e) { say($("#msg"), humanError(e), "bad"); } }
 document.addEventListener("click", async (e) => {
+  if (e.target.closest("#tg-save")) {
+    const btn = e.target.closest("#tg-save"); btn.disabled = true;
+    try { const r = await api("/api/setup/telegram", { token: $("#tg-token").value }); toast("Telegram bot @" + r.bot + " connected."); await refresh(); }
+    catch (err) { say($("#msg"), humanError(err), "bad"); btn.disabled = false; }
+    return;
+  }
   const f = e.target.closest("[data-fund]"), o = e.target.closest("#open-ch");
   if (!f && !o) return;
   const b = f || o; b.disabled = true;
