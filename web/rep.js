@@ -4,9 +4,10 @@ if (me) {
   const s = await api("/api/state");
   UI.setConnectionStatus("online", "Signed in");
   const CLASSES = ["SOLD_UNLOGGED", "DAMAGED", "EXPIRED", "SHORT"];
+  const REASON_LABEL = { SOLD_UNLOGGED: "Sold, not logged", DAMAGED: "Damaged", EXPIRED: "Expired", SHORT: "Missing" };
   $("#rows").innerHTML = s.items.map((i) => `<tr data-sku="${i.sku}" data-bc="${esc(i.barcode)}"><td><div class="row" style="flex-wrap:nowrap"><div class="sku-thumb">${prodArt(i)}</div><div><b>${esc(i.name)}</b><div class="mono list-meta">${esc(i.barcode)}</div></div></div></td>
     <td class="n"><input class="input tabular" type="number" min="0" inputmode="numeric" aria-label="Counted ${esc(i.name)}" style="width:90px;margin-left:auto"></td>
-    <td><select class="select" aria-label="Reason for ${esc(i.name)}"><option value="">Not short</option>${CLASSES.map((c) => `<option>${c}</option>`).join("")}</select></td></tr>`).join("");
+    <td><select class="select" aria-label="Reason for ${esc(i.name)}"><option value="">Not short</option>${CLASSES.map((c) => `<option value="${c}">${REASON_LABEL[c]}</option>`).join("")}</select></td></tr>`).join("");
   let photoHash = "";
   $("#photo").onchange = async (e) => { const f = e.target.files[0]; photoHash = f ? await sha256Hex(await f.arrayBuffer()) : ""; $("#hash").textContent = photoHash ? `SHA-256 ${photoHash}` : ""; };
   const focusBarcode = (code) => {
