@@ -158,11 +158,37 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
       openSheet("Account", `<div><div class="card-eyebrow">Signed in as</div><div style="font-weight:800;font-size:15px;margin-top:4px">${esc(cleanName(me.user.label))}</div><div class="sub">${esc(ROLE_NAME[role])}</div></div>
         ${role === "distributor_admin" && !isDemoUser(me.user.id) ? `<div><div class="card-eyebrow">Invite code for your shops</div><div class="mono" style="font-weight:800;font-size:22px;margin-top:4px;letter-spacing:.06em">${esc(me.user.dist)}</div><div class="sub">Shops enter this on the sign-in page under "Join as a shop".</div></div>` : ""}
         ${me.ledgers.length ? `<div class="field"><label for="ledgersel">Shop and distributor</label><select class="select" id="ledgersel">${me.ledgers.map((l) => `<option value="${esc(l.id)}" ${l.id === getLedger() ? "selected" : ""}>${esc(cleanName(l.shop))} with ${esc(cleanName(l.dist))}</option>`).join("")}</select></div>` : ""}
+        ${role !== "funder" && role !== "field_rep" ? '<div id="tg-box" class="stack-sm"><div class="card-eyebrow">Telegram alerts</div><div class="sub" id="tg-text">Checking…</div><div class="row-inline" id="tg-actions"></div></div>' : ""}
         ${isDemoUser(me.user.id) ? '<p class="sub">Testnet demo using a shared public password.</p>' : ""}`,
         `<button class="btn btn-danger" id="signout">Sign out</button>`);
       const ls = $("#ledgersel"); if (ls) ls.onchange = (e) => { sessionStorage.setItem("consign-ledger", e.target.value); location.reload(); };
       $("#signout").onclick = signOut;
+      if ($("#tg-box")) setupTelegram();
     };
+    async function setupTelegram() {
+      const text = $("#tg-text"), acts = $("#tg-actions");
+      try {
+        const t = await api("/api/telegram");
+        if (!t.enabled) { text.textContent = "Not set up on this server yet."; return; }
+        if (t.linked) {
+          text.textContent = "Connected. You get delivery, sale and missing-stock alerts in Telegram.";
+          acts.innerHTML = '<button type="button" class="btn btn-sm" id="tg-off">Disconnect</button>';
+          $("#tg-off").onclick = async () => { await api("/api/telegram/unlink", {}); setupTelegram(); };
+        } else {
+          text.textContent = "Get alerts and co-sign deliveries from Telegram. No password is shared.";
+          acts.innerHTML = '<button type="button" class="btn-graphic" id="tg-on">Connect Telegram</button>';
+          $("#tg-on").onclick = async () => {
+            try {
+              const c = await api("/api/telegram/code", {});
+              text.textContent = "Open the link, then press Start in Telegram. It works once and expires in " + c.expires_minutes + " minutes.";
+              acts.innerHTML = '<a class="btn-graphic" target="_blank" rel="noopener" id="tg-link">Open @' + esc(t.bot) + '</a><button type="button" class="btn btn-sm" id="tg-done">I connected</button>';
+              $("#tg-link").href = c.link;
+              $("#tg-done").onclick = setupTelegram;
+            } catch (e) { toast(e.message, true); }
+          };
+        }
+      } catch { text.textContent = "Could not check Telegram right now."; }
+    }
     $("#whoBtn").onclick = openAccount;
   }
   if (!me && publicOk) return { user: null, ledgers: [] };

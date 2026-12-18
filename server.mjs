@@ -14,6 +14,7 @@ import {
 } from "./ledger.mjs";
 import { NODES, rpc, nodeUp, readyChannels, big } from "./fiber.mjs";
 import { makeAnchorKit } from "./anchor.mjs";
+import { createBot } from "./telegram.mjs";
 import { ccc } from "@ckb-ccc/core";
 import os from "node:os";
 
@@ -631,6 +632,63 @@ const R = (roles, fn) => ({ roles, fn });
 const ADMIN = ["distributor_admin"], OWNER = ["shop_owner"], TILL = ["shop_owner", "shop_cashier"], REP = ["field_rep", "distributor_admin"], READ = ["distributor_admin", "shop_owner", "funder"];
 const pub = null;
 
+// ---------- Telegram bot (starts only when a bot token is present) ----------
+// Put the token from @BotFather in data/telegram-token.txt (or the TELEGRAM_BOT_TOKEN variable). Without it the app works as before.
+const TG_NAME = process.env.TELEGRAM_BOT_NAME || "ConsignOnFiber_Bot";
+const tgToken = (process.env.TELEGRAM_BOT_TOKEN || (() => { try { return fs.readFileSync(file("telegram-token.txt"), "utf8"); } catch { return ""; } })()).trim();
+const userName = (u) => u.label.match(/\(([^)]+)\)/)?.[1] || u.label;
+const plain = (s) => String(s).replace(/\s*\[Mock identity\]/g, "");
+const ledgerLabel = (L) => `${plain(SHOPS[L.shop].name)} with ${plain(DISTS[L.dist].name)}`;
+const waitingOn = (o, user) => ["WAITING_SHOP", "WAITING_DISTRIBUTOR"].includes(o.status) && mine(user).some((L) => L.id === o.ledger)
+  && ((o.status === "WAITING_SHOP" && user.role === "shop_owner") || (o.status === "WAITING_DISTRIBUTOR" && user.role === "distributor_admin"));
+function opText(o) {
+  const L = ledgers[o.ledger], f = o.fields || {};
+  if (o.type === "RESTOCK") return { title: "Delivery waiting for your signature", body: `${f.qty} × ${CATALOG[f.sku]?.name || f.sku} (${f.wholesale_value} tu) for ${ledgerLabel(L)}.` };
+  if (o.type === "COUNT") return { title: "Stock count waiting for your signature", body: `A shelf count for ${ledgerLabel(L)} needs both signatures.` };
+  return { title: "Return waiting for your signature", body: `A stock return for ${ledgerLabel(L)} needs both signatures.` };
+}
+function describeEvent(L, e) {
+  const p = e.payload, name = CATALOG[p.sku]?.name || p.sku, where = ledgerLabel(L);
+  if (e.event_type === "SALE") return { title: "Sale paid over Fiber", body: `${p.qty} × ${name}: ${p.wholesale_amount} tu went to ${plain(DISTS[L.dist].name)}. Shop margin ${p.shop_margin} tu.` };
+  if (e.event_type === "RESTOCK") return { title: "Delivery confirmed", body: `${p.qty} × ${name} (${p.wholesale_value} tu) is on the shelf. ${where}.` };
+  if (e.event_type === "VARIANCE" && !p.tolerated) return { title: "Count found missing stock", body: `${p.missing_units} × ${name} missing (${p.value_at_wholesale} tu). ${where}. Restocking pauses until it is settled.` };
+  if (e.event_type === "VARIANCE_SETTLED") return { title: "Missing stock settled", body: `${p.settled_units} units paid for. ${where}.` };
+  return null;
+}
+const tgApi = {
+  userById: (id) => { const u = USERS.find((x) => x.id === id); return u ? { ...u, name: userName(u) } : null; },
+  ledgersOf: async (user) => mine(user).map((L) => {
+    const { d, sc } = ctxOf(L);
+    return { label: ledgerLabel(L), exposure: d.exposure, limit: sc.limit, tier: sc.tier, score: sc.total,
+      stock: Object.entries(CATALOG).filter(([k]) => d.sku[k].delivered > 0).map(([k, c]) => ({ name: c.name, on_shelf: d.sku[k].on_shelf - d.sku[k].open })) };
+  }),
+  pendingFor: async (user) => Object.values(ops).filter((o) => waitingOn(o, user)).map((o) => ({ id: o.id, ...opText(o) })),
+  ack: (user, id) => routes["POST /api/ops/ack"].fn({ user, L: null, q: {}, body: { id } }),
+  reject: (user, id) => { if (![...OWNER, ...ADMIN].includes(user.role)) throw httpErr(403, "Your role cannot reject this."); return routes["POST /api/ops/reject"].fn({ user, L: null, q: {}, body: { id } }); },
+  // Called every few seconds. Walks the logs and waiting items past the saved position and returns what people should hear about.
+  scan(cursor) {
+    cursor.len ||= {}; cursor.ops ||= {};
+    const first = !cursor.init, out = [];
+    const people = (L, roles) => USERS.filter((u) => roles.includes(u.role) && ((u.role === "distributor_admin" && u.dist === L.dist) || (u.role !== "distributor_admin" && u.shop === L.shop))).map((u) => u.id);
+    for (const L of allLedgers()) {
+      for (let i = cursor.len[L.id] ?? (first ? L.log.length : 0); i < L.log.length; i++) {
+        const e = L.log[i]; if (e.payload.is_mock) continue;
+        const ev = describeEvent(L, e); if (ev) out.push({ ...ev, recipients: people(L, ["distributor_admin", "shop_owner", "shop_cashier"]) });
+      }
+      cursor.len[L.id] = L.log.length;
+    }
+    for (const o of Object.values(ops)) {
+      if (cursor.ops[o.id]) continue;
+      cursor.ops[o.id] = 1;
+      if (first || !["WAITING_SHOP", "WAITING_DISTRIBUTOR"].includes(o.status) || !ledgers[o.ledger]) continue;
+      out.push({ ...opText(o), op_id: o.id, recipients: people(ledgers[o.ledger], [o.status === "WAITING_SHOP" ? "shop_owner" : "distributor_admin"]) });
+    }
+    cursor.init = true;
+    return out;
+  },
+};
+const bot = tgToken ? createBot({ dataDir: DATA, token: tgToken, botName: TG_NAME, apiBase: process.env.TELEGRAM_API_BASE || undefined, api: tgApi, log: (...a) => console.log(...a) }) : null;
+
 const routes = {
   "POST /api/login": R(pub, async ({ body }) => {
     const want = String(body.id || "").trim().toLowerCase();
@@ -697,6 +755,9 @@ const routes = {
     if (!r) throw httpErr(503, `The nodes could not connect yet (${String(last?.message || last).slice(0, 90)}). Try again in a few seconds.`);
     return { opened: r.temporary_channel_id };
   }),
+  "GET /api/telegram": R(["*"], async ({ user }) => ({ enabled: !!bot, bot: TG_NAME, linked: bot ? bot.isLinked(user.id) : false })),
+  "POST /api/telegram/code": R(["*"], async ({ user }) => { if (!bot) throw httpErr(503, "The Telegram bot is not set up on this server."); return bot.makeCode(user.id); }),
+  "POST /api/telegram/unlink": R(["*"], async ({ user }) => { bot?.unlink(user.id); return { ok: true }; }),
   // till
   "POST /api/invoice": R(TILL, async ({ user, L, body }) => {
     if (body.kind === "settle" && user.role !== "shop_owner") throw httpErr(403, "Only the shop owner can pay for missing stock.");
@@ -850,3 +911,4 @@ http.createServer(async (req, res) => {
 }).listen(PORT, HOST, () => console.log(`Consign on http://127.0.0.1:${PORT}`));
 function defaultLedger(user) { return mine(user)[0] || ledgers[lid("A", "shop1")]; }
 setTimeout(() => kickPayouts().catch(() => {}), 3000);
+bot?.start();

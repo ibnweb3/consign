@@ -6,3 +6,4 @@ edge/node_modules/
 edge/.wrangler/
 installer/build/
 installer/dist/
+*.tmp.txt
