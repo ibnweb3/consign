@@ -66,15 +66,17 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
   }
   const home = me ? HOME[role] : "/verify.html";
   const initials = me ? (me.user.label.match(/\(([^)]+)\)/)?.[1] || me.user.label).split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : "";
-  $("#head").innerHTML = `<div class="testnet-ribbon"><span class="badge badge-demo">Testnet Demo</span><span>Payments between nodes are real testnet payments. Customer sales, seed history and the funder advance are simulated and labelled.</span></div>
-    <header class="app-header"><div class="header-inner">
-      <a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span>Consign</span><span class="brand-sub">FIBER TESTNET</span></a>
-      <nav class="segmented-nav" aria-label="Primary"><span class="nav-pill" aria-hidden="true"></span>${links.map(([h, t]) => `<a href="/${h}" ${h === active ? 'aria-current="page"' : ""}>${t}</a>`).join("")}</nav>
-      <div class="header-actions">
+  document.body.classList.add("has-shell");
+  $("#head").innerHTML = `<div class="testnet-ribbon"><span class="badge badge-demo">Testnet</span><span>Payments between nodes are real testnet payments. Customer sales, seed history and the funder advance are simulated and labelled.</span></div>
+    <aside class="sidebar" aria-label="Main">
+      <a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span>Consign</span></a>
+      <nav class="side-nav" aria-label="Primary">${links.map(([h, t]) => `<a href="/${h}" ${h === active ? 'aria-current="page"' : ""}>${svg(ICON[h])}<span>${t}</span></a>`).join("")}</nav>
+      <div class="side-foot">
         <span class="status-pill" data-connection-pill data-state="pending"><span class="status-dot"></span><span data-connection-label>Connecting…</span></span>
+        ${me ? `<button type="button" class="who-btn" id="whoBtn" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span><span class="who-text"><b>${esc(me.user.label.replace(/\s*\(.*\)/, ""))}</b><small>${esc((me.user.label.match(/\(([^)]+)\)/) || [])[1] || ROLE_NAME[role])}</small></span></button>` : ""}
         <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle theme"></button>
-        ${me ? `<button type="button" class="who-btn" id="whoBtn" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span><span>${esc(ROLE_NAME[role])}</span></button>` : ""}
-      </div></div></header>`;
+      </div></aside>
+    <header class="topbar"><a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span>Consign</span></a><span class="status-pill" data-connection-pill data-state="pending"><span class="status-dot"></span><span data-connection-label>Connecting…</span></span>${me ? `<button type="button" class="who-btn" id="whoBtn2" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span></button>` : ""}<button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle theme"></button></header>`;
   const foot = $("#foot");
   foot.innerHTML = `${links.length ? `<nav class="mobile-dock" aria-label="Mobile navigation" style="grid-template-columns:repeat(${links.length},1fr)">${links.map(([h, , s]) => `<a href="/${h}" ${h === active ? 'aria-current="page"' : ""}>${svg(ICON[h])}${s}</a>`).join("")}</nav>` : ""}
     <div class="overlay drawer-overlay" id="consign-drawer" aria-hidden="true"><div class="drawer-panel" role="dialog" aria-modal="true"><div class="card-header"><h3 class="card-title" id="consign-drawer-title">Details</h3><button type="button" class="icon-btn" data-close-drawer aria-label="Close">×</button></div><div id="consign-drawer-body" class="stack-md"></div></div></div>`;
@@ -82,7 +84,7 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
   UI.positionNavPill(); document.fonts?.ready.then(UI.positionNavPill); setTimeout(UI.positionNavPill, 80);
   if (me) UI.setConnectionStatus("pending", "Signed in");
   if (me) {
-    $("#whoBtn").onclick = () => {
+    const openAccount = () => {
       openSheet("Account", `<div><div class="card-eyebrow">Signed in as</div><div style="font-weight:800;font-size:15px;margin-top:4px">${esc(me.user.label)}</div><div class="sub">${esc(ROLE_NAME[role])}</div></div>
         ${me.ledgers.length ? `<div class="field"><label for="ledgersel">Shop and distributor</label><select class="select" id="ledgersel">${me.ledgers.map((l) => `<option value="${esc(l.id)}" ${l.id === getLedger() ? "selected" : ""}>${esc(l.shop)} with ${esc(l.dist)}</option>`).join("")}</select></div>` : ""}
         <p class="sub">Everything here is Fiber and CKB testnet. Demo users share one public password on purpose. Press T to switch light and dark.</p>`,
@@ -90,6 +92,7 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
       const ls = $("#ledgersel"); if (ls) ls.onchange = (e) => { sessionStorage.setItem("consign-ledger", e.target.value); location.reload(); };
       $("#signout").onclick = () => { sessionStorage.removeItem("consign-token"); sessionStorage.removeItem("consign-ledger"); location.href = "/verify.html"; };
     };
+    $("#whoBtn").onclick = openAccount; if ($("#whoBtn2")) $("#whoBtn2").onclick = openAccount;
   }
   if (!me && publicOk) return { user: null, ledgers: [] };
   if (!me || !(allowed.includes("*") || allowed.includes(role))) { await signInCard(me, allowed); return null; }
