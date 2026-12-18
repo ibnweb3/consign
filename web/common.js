@@ -123,7 +123,7 @@ const HOME = { distributor_admin: "/index.html", field_rep: "/rep.html", shop_ow
 const svg = (p) => `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 
 // Draws the header, ribbon, mobile dock and drawer, and a sign-in card when nobody is signed in or the role does not fit the page.
-export async function boot(active, allowed = ["*"], publicOk = false) {
+async function bootInner(active, allowed = ["*"], publicOk = false) {
   let me = null;
   if (tok()) { try { me = await api("/api/me"); } catch { sessionStorage.removeItem("consign-token"); } }
   const role = me?.user.role;
@@ -264,4 +264,11 @@ export async function scanOnce(video) {
     }
     throw new Error("No barcode seen. Try again.");
   } finally { stream.getTracks().forEach((t) => t.stop()); video.srcObject = null; }
+}
+
+// The page body stays hidden until we know who is signed in, so a signed-out visitor never sees an empty dashboard first.
+export async function boot(active, allowed = ["*"], publicOk = false) {
+  const show = () => document.body.classList.add("boot-ready");
+  const safety = setTimeout(show, 6000);
+  try { return await bootInner(active, allowed, publicOk); } finally { clearTimeout(safety); show(); }
 }

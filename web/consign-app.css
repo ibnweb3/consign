@@ -346,3 +346,6 @@ input[type=file] { max-width: 100%; width: 100%; min-width: 0; }
   table.count-table tbody td { display: block; padding: 0; border: 0; min-width: 0; }
   table.count-table tbody td:first-child { grid-column: 1 / -1; }
 }
+
+/* hidden until boot() has decided between the sign-in card and the real page */
+body:not(.boot-ready) main { visibility: hidden; }
