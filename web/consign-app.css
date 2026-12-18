@@ -291,3 +291,5 @@ td { padding: 12px; } tbody tr { transition: background .15s; } tbody tr:hover t
 .chip.is-active, .chip[aria-selected="true"] { background: var(--grad-btn); color: #fff; border-color: transparent; }
 .two > * { min-width: 0; } .input, .select, textarea { width: 100%; box-sizing: border-box; min-width: 0; } .drawer-panel { overflow-x: hidden; }
 .row-inline .input { width: auto; }
+body, button, input, select, textarea { font-family: var(--font-sans); }
+.hero-card .page-sub { margin-bottom: 10px; }

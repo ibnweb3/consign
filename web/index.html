@@ -23,7 +23,7 @@
     <div class="page-head">
       <div>
         <h1 class="page-title" id="page-title">Distributor Overview</h1>
-        <p class="page-sub" id="page-sub">Consigned stock, per-sale Fiber settlements and credit controls.</p>
+        <p class="page-sub" id="page-sub">Stock out on credit, paid per sale.</p>
       </div>
       <div class="row-wrap">
         <span class="badge badge-live">Fiber Payment: Live</span>
@@ -75,22 +75,22 @@
       <div class="grid-tiles">
         <button type="button" class="tile-btn" data-tone="accent" id="tile-restock" data-open-modal="modal-restock">
           <span class="tile-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M12 22V12M21 8l-9 4-9-4"/></svg></span>
-          <span><span class="tile-title">Restock</span><span class="tile-sub" id="tile-restock-sub">Enforces limit hard-stop</span></span>
+          <span><span class="tile-title">Restock</span><span class="tile-sub" id="tile-restock-sub">Send stock</span></span>
         </button>
 
         <button type="button" class="tile-btn" data-tone="info" id="tile-count">
           <span class="tile-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12l2 2 4-4"/></svg></span>
-          <span><span class="tile-title">Count Stock</span><span class="tile-sub">Blind count, co-signed</span></span>
+          <span><span class="tile-title">Count Stock</span><span class="tile-sub">Blind count</span></span>
         </button>
 
         <button type="button" class="tile-btn" data-tone="danger" id="tile-shrink">
           <span class="tile-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></span>
-          <span><span class="tile-title">Simulate Shrink <span class="badge badge-demo">Demo</span></span><span class="tile-sub">Test the variance freeze</span></span>
+          <span><span class="tile-title">Simulate Shrink <span class="badge badge-demo">Demo</span></span><span class="tile-sub">Lose some stock</span></span>
         </button>
 
         <button type="button" class="tile-btn" data-tone="warn" id="tile-settle">
           <span class="tile-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></span>
-          <span><span class="tile-title">Settle Variance</span><span class="tile-sub" id="tile-settle-sub">Unlock restocking</span></span>
+          <span><span class="tile-title">Settle Variance</span><span class="tile-sub" id="tile-settle-sub">Pay what is missing</span></span>
         </button>
       </div>
     </section>
@@ -196,7 +196,7 @@
         <p class="sub" id="exposure-note"></p>
         <h3 class="card-eyebrow" style="margin-top:14px;display:block">Take a passport from another distributor</h3>
         <div class="row-inline" style="margin:8px 0"><button type="button" class="btn btn-sm" id="chal">Make a fresh challenge</button><span class="mono" id="nonce"></span></div>
-        <p class="sub">The shop gives its passport for this challenge (Passport page). Paste it here. Each challenge works once and expires in 15 minutes.</p>
+        <p class="sub">Paste the shop's passport for this challenge. One use, 15 minutes.</p>
         <textarea id="ppin" placeholder="Paste a passport JSON" aria-label="Passport JSON" style="margin-top:8px"></textarea>
         <div class="row-inline" style="margin-top:8px"><button type="button" class="btn-graphic" id="ppgo">Check and accept</button></div>
         <div class="msg" id="pmsg" hidden role="status" style="margin-top:8px"></div>
@@ -226,7 +226,7 @@
         <button type="button" class="icon-btn" data-close-modal="modal-restock" aria-label="Close">×</button>
       </div>
       <form id="form-restock" class="stack-md">
-        <p class="sub" style="margin:0">Blocked when unpaid stock here plus at other distributors plus this order is over the limit, or while missing stock is unsettled. The shop owner co-signs to confirm receipt.</p>
+        <p class="sub" style="margin:0">Blocked over the credit limit or while stock is missing. The shop co-signs receipt.</p>
         <div class="field"><label for="restock-sku">SKU</label><select id="restock-sku" class="select"></select></div>
         <div class="field"><label for="restock-qty">Quantity</label><input id="restock-qty" class="input tabular" type="number" min="1" max="200" value="5" required /></div>
         <div class="field"><label for="restock-batch">Batch (optional)</label><input id="restock-batch" class="input" placeholder="auto" /></div>
@@ -248,7 +248,7 @@
         <button type="button" class="icon-btn" data-close-modal="modal-shrink" aria-label="Close">×</button>
       </div>
       <form id="form-shrink" class="stack-md">
-        <p class="sub" style="margin:0">Stands in for a shopkeeper selling stock for cash without recording it. The system only finds out at the next count, taken on the Stock count page.</p>
+        <p class="sub" style="margin:0">Simulates cash sales that were never recorded. The next count finds them.</p>
         <div class="field"><label for="shrink-sku">SKU</label><select id="shrink-sku" class="select"></select></div>
         <div class="field"><label for="shrink-qty">Units sold off the books</label><input id="shrink-qty" class="input tabular" type="number" min="1" max="50" value="2" required /></div>
         <div class="pos-error" id="shrink-msg" hidden></div>

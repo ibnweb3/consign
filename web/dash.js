@@ -52,17 +52,17 @@ async function start() {
 
     UI.setConnectionStatus(s.channel.ok ? "online" : "offline", s.channel.ok ? `${s.channel.ready} channel${s.channel.ready === 1 ? "" : "s"} ready` : "Fiber offline");
     $("#alerts").innerHTML = s.anomaly.flag ? `<div class="msg warn" style="margin-bottom:16px"><b>Spot check suggested.</b> ${esc(s.anomaly.reason)}</div>` : "";
-    $("#hero-eyebrow").textContent = `Unpaid consigned stock · ${s.shop.name} · ${s.dist.name}`;
+    $("#hero-eyebrow").textContent = "Unpaid stock";
     UI.animateNumber($("#kpi-unpaid-stock"), s.exposure, { decimals: 0 });
     $("#kpi-credit-limit").textContent = `${limit} tu`;
     $("#kpi-headroom").textContent = `${Math.max(0, limit - total)} tu`;
     const fill = $("#credit-progress-fill"); fill.style.width = `${pct}%`; fill.classList.toggle("is-warn", !frozen && !over && pct >= 75); fill.classList.toggle("is-danger", frozen || over || s.score.capped);
-    $("#kpi-channels").textContent = `${s.other_exposure ? `${s.other_exposure} tu unpaid at other distributors counts too. ` : ""}Fiber channels: ${s.channel.ok ? `${s.channel.ready} ready, ${s.channel.shop_side_ckb.toFixed(0)} CKB on the shop side` : "offline"}.`;
+    $("#kpi-channels").textContent = s.channel.ok ? `${s.channel.ready} Fiber channels ready` : "Fiber offline";
     const rs = $("#restock-status-badge"); rs.textContent = frozen ? "Restock: FROZEN" : "Restock: Active"; rs.className = `badge ${frozen ? "badge-danger" : "badge-live"}`;
     $("#freeze-banner").hidden = !frozen;
     $("#freeze-reason-title").textContent = `Restocking frozen: ${missing} unit(s) missing (${owedTu} tu owed)`;
-    $("#tile-restock-sub").textContent = frozen ? "Blocked until the shop pays" : "Enforces limit hard-stop";
-    $("#tile-settle-sub").textContent = frozen ? `${missing} unit(s), ${owedTu} tu open` : "Nothing missing";
+    $("#tile-restock-sub").textContent = frozen ? "Blocked until the shop pays" : "Send stock";
+    $("#tile-settle-sub").textContent = frozen ? `${missing} unit(s), ${owedTu} tu open` : "All clear";
 
     // score, settled, margin
     $("#kpi-tier").textContent = `${s.score.tier} tier${s.score.capped ? " (capped)" : ""}`;
