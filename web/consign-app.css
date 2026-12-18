@@ -46,7 +46,7 @@ details > summary { cursor: pointer; font-weight: 700; font-size: 13px; }
 /* header extras */
 .who-btn { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); border-radius: var(--r-pill); padding: 4px 12px 4px 4px; font: inherit; font-size: 12.5px; font-weight: 700; }
 .who-btn .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-contrast); display: grid; place-items: center; font-size: 10.5px; font-weight: 800; }
-@media (max-width: 768px) { .who-btn span:last-child { display: none; } .who-btn { padding: 4px; } }
+
 
 /* segmented controls (mode, filter) */
 .seg-group { display: inline-flex; gap: 4px; padding: 4px; border-radius: var(--r-pill); background: var(--surface-muted); border: 1px solid var(--border); }
@@ -87,7 +87,7 @@ video#vid, video#own-vid { width: 100%; max-height: 220px; border-radius: var(--
    Tokens first, then shell (top bar + floating tab bar), then components.
    ===================================================================== */
 :root {
-  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Sora", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
   --bg: #eef3fb; --surface: #ffffff; --surface-muted: #f1f5fb; --surface-hover: #f6f9fe; --bg-elev: #ffffff;
   --border: #e3e9f3; --border-strong: #cfd8e6;
@@ -293,3 +293,6 @@ td { padding: 12px; } tbody tr { transition: background .15s; } tbody tr:hover t
 .row-inline .input { width: auto; }
 body, button, input, select, textarea { font-family: var(--font-sans); }
 .hero-card .page-sub { margin-bottom: 10px; }
+.who-btn, .icon-btn, .status-pill { flex: none; }
+.topbar .brand { flex: 1 1 auto; overflow: hidden; }
+.hero-card .page-sub { overflow-wrap: anywhere; }

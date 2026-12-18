@@ -2,16 +2,6 @@
 // (consign-ui.css + consign-ui.js draw and animate it), sign-in, small helpers.
 // window.ConsignUI comes from consign-ui.js, which every page loads before this module.
 export const UI = window.ConsignUI;
-// Typeface trial: pick a font, it is remembered. Remove this block once one is chosen.
-export const FONTS = { "Inter": "Inter:wght@400;500;600;700;800", "Geist": "Geist:wght@400;500;600;700;800", "DM Sans": "DM+Sans:wght@400;500;600;700;800", "Manrope": "Manrope:wght@400;500;600;700;800", "Figtree": "Figtree:wght@400;500;600;700;800", "Sora": "Sora:wght@400;500;600;700;800", "Outfit": "Outfit:wght@400;500;600;700;800", "Onest": "Onest:wght@400;500;600;700;800", "Space Grotesk": "Space+Grotesk:wght@400;500;600;700", "IBM Plex Sans": "IBM+Plex+Sans:wght@400;500;600;700", "Public Sans": "Public+Sans:wght@400;500;600;700;800", "System": "" };
-export function setFont(name) {
-  if (!(name in FONTS)) name = "Inter";
-  try { localStorage.setItem("consign_font", name); } catch { /* ignore */ }
-  if (FONTS[name] && !document.getElementById("f-" + name.replace(/\W/g, ""))) { const l = document.createElement("link"); l.id = "f-" + name.replace(/\W/g, ""); l.rel = "stylesheet"; l.href = `https://fonts.googleapis.com/css2?family=${FONTS[name]}&display=swap`; document.head.appendChild(l); }
-  document.documentElement.style.setProperty("--font-sans", name === "System" ? 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' : `"${name}", system-ui, sans-serif`);
-  document.body && (document.body.style.fontFamily = "var(--font-sans)");
-}
-try { setFont(localStorage.getItem("consign_font") || "Inter"); } catch { /* ignore */ }
 // Product picture: the emoji the distributor picked with the category, or a sensible default by name.
 const GUESS = [[/water|juice|drink|cola|milk|soda/i, "🥤", "drinks"], [/biscuit|cookie|snack|chip|candy|sweet/i, "🍪", "snacks"], [/rice|noodle|bread|oil|flour|sugar|salt|tomato|food|bean/i, "🍚", "food"], [/soap|detergent|bleach|clean|tissue/i, "🧼", "household"], [/cream|lotion|tooth|shampoo|care/i, "🧴", "care"]];
 export function prodArt(i) {
@@ -90,7 +80,6 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
   $("#head").innerHTML = `<div class="testnet-ribbon"><span class="badge badge-demo">Testnet</span><span>Fiber payments are real. Customer sales and the funder advance are simulated.</span></div>
     <header class="topbar"><a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span class="brand-text"><b>Consign</b>${me ? `<small>${esc(first)}</small>` : "<small>Public verifier</small>"}</span></a>
       <span class="status-pill" data-connection-pill data-state="pending"><span class="status-dot"></span><span data-connection-label>Connecting…</span></span>
-      <button type="button" class="icon-btn" id="fontBtn" aria-label="Try typefaces" title="Try typefaces" style="font-weight:800;font-size:14px">Aa</button>
       <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle theme"></button>
       ${me ? `<button type="button" class="who-btn" id="whoBtn" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span></button>` : ""}</header>`;
   const foot = $("#foot");
@@ -99,13 +88,6 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
   UI.applyTheme(document.documentElement.getAttribute("data-theme") || "light");
   UI.positionNavPill(); document.fonts?.ready.then(UI.positionNavPill); setTimeout(UI.positionNavPill, 80);
   if (me) UI.setConnectionStatus("pending", "Signed in");
-  $("#fontBtn").onclick = () => {
-    const cur = localStorage.getItem("consign_font") || "Inter";
-    openSheet("Typeface", `<div class="filter-row" id="fontlist">${Object.keys(FONTS).map((n) => `<button type="button" class="chip" data-f="${n}" aria-pressed="${n === cur}" style="font-family:'${n}',sans-serif">${n}</button>`).join("")}</div><p class="sub">Tap one. It applies to every page.</p>`);
-    for (const n of Object.keys(FONTS)) if (FONTS[n] && !document.getElementById("f-" + n.replace(/\W/g, ""))) setFont(n);
-    setFont(cur);
-    $("#fontlist").querySelectorAll(".chip").forEach((b) => (b.onclick = () => { setFont(b.dataset.f); $("#fontlist").querySelectorAll(".chip").forEach((x) => x.setAttribute("aria-pressed", x === b)); }));
-  };
   if (me) {
     const openAccount = () => {
       openSheet("Account", `<div><div class="card-eyebrow">Signed in as</div><div style="font-weight:800;font-size:15px;margin-top:4px">${esc(me.user.label)}</div><div class="sub">${esc(ROLE_NAME[role])}</div></div>
