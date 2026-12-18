@@ -1,6 +1,6 @@
 // Shop till. The handoff pack's layout (shop.html) wired to the real ledger and to real Fiber payments.
 // Fiber node start-up, peer/channel handling and payOnce() below are unchanged from the working version.
-import { api, $, esc, short, boot, say, scanOnce, getLedger, toast, UI } from "/common.js";
+import { api, $, esc, short, boot, say, scanOnce, getLedger, toast, UI, prodArt } from "/common.js";
 const me = await boot("shop.html", ["shop_owner", "shop_cashier"]);
 if (me) run();
 
@@ -118,7 +118,7 @@ async function run() {
     $("#sku-grid").innerHTML = state.items.map((i) => {
       const a = avail(i), qd = queuedUnits(i.sku);
       return `<button type="button" class="sku-card ${i.sku === current()?.sku ? "is-selected" : ""} ${a < 1 ? "is-out" : ""}" data-sku="${esc(i.sku)}" aria-label="Select ${esc(i.name)}, ${a} left">
-        <div class="sku-card-art">${UI.skuArt(i.name)}</div>
+        <div class="sku-card-art">${prodArt(i)}</div>
         <div><div style="font-weight:700;font-size:13.5px">${esc(i.name)}</div>
           <div class="list-meta tabular">${a} on shelf${qd ? ` · ${qd} queued` : ""}</div>
           <div class="list-meta mono">${esc(i.barcode)}</div></div>
@@ -130,7 +130,7 @@ async function run() {
     const o = order(), ready = channelReady();
     document.querySelectorAll("[data-owner]").forEach((el) => (el.hidden = !isOwner));
     if (!o) return;
-    $("#checkout-sku-art").innerHTML = UI.skuArt(o.i.name);
+    $("#checkout-sku-art").innerHTML = prodArt(o.i);
     $("#checkout-sku-name").textContent = o.i.name;
     $("#checkout-unit-price").textContent = isOwner ? `Wholesale: ${fmt(o.i.wholesale)} tu · Retail: ${fmt(o.i.retail)} tu` : `Retail: ${fmt(o.i.retail)} tu`;
     $("#checkout-qty").textContent = o.q;

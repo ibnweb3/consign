@@ -33,6 +33,10 @@ const file = (n) => path.join(DATA, n);
 const load = (n, fb) => { try { return JSON.parse(fs.readFileSync(file(n), "utf8")); } catch { return fb; } };
 const save = (n, v) => { fs.writeFileSync(file(n) + ".tmp", JSON.stringify(v, null, 2)); fs.renameSync(file(n) + ".tmp", file(n)); };
 
+// Products the distributor adds are kept in data/catalog.json and merged into CATALOG at start-up.
+// The catalog is shared by every distributor on this server (a known simplification for the demo).
+const CATEGORIES = { drinks: "🥤", snacks: "🍪", food: "🍚", household: "🧼", care: "🧴", other: "📦" };
+Object.assign(CATALOG, load("catalog.json", {}));
 const DISTS = { A: { id: "A", name: "Northgate Distributors [Mock identity]" }, B: { id: "B", name: "Eastline Wholesale [Mock identity]" } };
 const SHOPS = { shop1: { id: "shop1", name: "Mama Ngozi Provisions [Mock identity]" }, shop2: { id: "shop2", name: "Bright Corner Store [Mock identity]" } };
 const DEMO_PW = process.env.CONSIGN_ADMIN_PW || "consign-demo"; // public on purpose: testnet demo
@@ -506,7 +510,7 @@ async function state(L, user) {
   const { d, sc, other } = ctxOf(L), chainRes = verifyChain(L.log);
   const inv = invariants(L.log, d);
   const full = ["distributor_admin", "shop_owner", "funder"].includes(user.role);
-  const items = Object.entries(CATALOG).map(([k, c]) => ({ sku: k, name: c.name, retail: c.retail, barcode: c.barcode,
+  const items = Object.entries(CATALOG).map(([k, c]) => ({ sku: k, name: c.name, retail: c.retail, barcode: c.barcode, category: c.category || null, icon: c.icon || null, custom: !!c.custom,
     ...(full ? { wholesale: c.wholesale, delivered: d.sku[k].delivered, sold: d.sku[k].sold, returned: d.sku[k].returned, tolerated: d.sku[k].tolerated, open: d.sku[k].open,
       expected_on_shelf: d.sku[k].on_shelf - d.sku[k].open } : { on_shelf: d.sku[k].on_shelf - d.sku[k].open }),
     ...(user.role === "distributor_admin" ? { physical_on_shelf: physicalShelf(L, d, k) } : {}) }));
@@ -633,11 +637,29 @@ const routes = {
     L.sim.lost[body.sku] = (L.sim.lost[body.sku] || 0) + n; persistLedger(L);
     return { simulated_lost: n };
   }),
+  "POST /api/catalog": R(ADMIN, (ctx) => locked(async () => {
+    const b = ctx.body, name = String(b.name || "").trim().slice(0, 40), wholesale = b.wholesale, retail = b.retail;
+    if (name.length < 2) throw httpErr(400, "Give the product a name of at least 2 characters.");
+    if (!Number.isInteger(wholesale) || wholesale < 1 || wholesale > 100000) throw httpErr(400, "Wholesale price must be a whole number of at least 1 tu.");
+    if (!Number.isInteger(retail) || retail <= wholesale || retail > 1000000) throw httpErr(400, "Retail price must be a whole number above the wholesale price, or the shop earns no margin.");
+    const category = CATEGORIES[b.category] ? b.category : "other";
+    const sku = name.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 28);
+    if (!sku) throw httpErr(400, "Use letters or numbers in the name.");
+    if (CATALOG[sku]) throw httpErr(409, "A product with that name already exists.");
+    let barcode = String(b.barcode || "").trim();
+    if (barcode && !/^\d{6,14}$/.test(barcode)) throw httpErr(400, "A barcode is 6 to 14 digits, or leave it empty.");
+    if (!barcode) barcode = String(6001234500000 + 100 + Object.keys(CATALOG).length * 7 + 3);
+    if (Object.values(CATALOG).some((c) => c.barcode === barcode)) throw httpErr(409, "That barcode is already used by another product.");
+    CATALOG[sku] = { name, retail, wholesale, barcode, category, icon: CATEGORIES[category], custom: true };
+    save("catalog.json", Object.fromEntries(Object.entries(CATALOG).filter(([, c]) => c.custom)));
+    return { sku, product: CATALOG[sku] };
+  })),
   "GET /api/sim/shelf": R(REP, async ({ user, L }) => { L = scopeLedger(user, L); const d = derive(L.log); return { note: "Simulated: what is physically on the shelf. Only used by the demo.", shelf: Object.fromEntries(Object.keys(CATALOG).map((k) => [k, physicalShelf(L, d, k)])) }; }),
   "POST /api/sim/reset": R(ADMIN, async () => {
     if (process.env.ALLOW_RESET !== "1") throw httpErr(403, "Reset disabled. Start with ALLOW_RESET=1.");
     for (const id of Object.keys(ledgers)) delete ledgers[id];
     for (const f of fs.readdirSync(path.join(DATA, "ledgers"))) fs.unlinkSync(path.join(DATA, "ledgers", f));
+    for (const k of Object.keys(CATALOG)) if (CATALOG[k].custom) delete CATALOG[k]; save("catalog.json", {});
     pending = {}; ops = {}; outbox = {}; reconcile = []; registry = { passports: {}, challenges: {}, accepted: {} }; anchors = [];
     openLedger(lid("A", "shop1"), true); openLedger(lid("A", "shop2"), true); saveAll(); return { ok: true };
   }),

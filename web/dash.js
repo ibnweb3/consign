@@ -1,5 +1,5 @@
 // Distributor overview. Draws the handoff pack's page (index.html) from the live ledger: /api/state, /api/log, /api/portfolio, /api/exposure, /api/anchors.
-import { api, $, esc, short, boot, say, getLedger, toast, openSheet, closeSheet, relTime, UI } from "/common.js";
+import { api, $, esc, short, boot, say, getLedger, toast, openSheet, closeSheet, relTime, UI, prodArt } from "/common.js";
 const me = await boot("index.html", ["distributor_admin"]);
 if (me) start();
 
@@ -89,7 +89,7 @@ async function start() {
     // shelf stock
     $("#stock-list").innerHTML = s.items.map((i) => {
       const max = Math.max(i.delivered, 1), p2 = Math.min(100, Math.round((i.expected_on_shelf / max) * 100)), low = p2 <= 35;
-      return `<div class="list-row"><div class="row" style="min-width:0;flex:1;flex-wrap:nowrap"><div class="sku-thumb">${UI.skuArt(i.name || i.sku)}</div>
+      return `<div class="list-row"><div class="row" style="min-width:0;flex:1;flex-wrap:nowrap"><div class="sku-thumb">${prodArt(i)}</div>
         <div class="list-main"><div class="list-title">${esc(i.name)}</div>
           <div class="list-meta tabular">Wholesale ${i.wholesale} tu · Retail ${i.retail} tu</div>
           <div class="shelf-bar ${i.open ? "is-danger" : low ? "is-warn" : ""}"><div style="width:${p2}%"></div></div>
@@ -98,7 +98,7 @@ async function start() {
     }).join("");
     $("#stock-updated-at").textContent = `Updated ${new Date().toLocaleTimeString()}`;
     const opts = s.items.map((i) => `<option value="${i.sku}">${esc(i.name)} (${i.wholesale} tu)</option>`).join("");
-    for (const id of ["#restock-sku", "#shrink-sku"]) if (!$(id).options.length) $(id).innerHTML = opts;
+    for (const id of ["#restock-sku", "#shrink-sku"]) if ($(id).options.length !== s.items.length) $(id).innerHTML = opts;
 
     // log
     $("#log-filter").querySelectorAll("button").forEach((b) => b.classList.toggle("is-active-toggle", b.dataset.filter === filter));

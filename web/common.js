@@ -2,6 +2,13 @@
 // (consign-ui.css + consign-ui.js draw and animate it), sign-in, small helpers.
 // window.ConsignUI comes from consign-ui.js, which every page loads before this module.
 export const UI = window.ConsignUI;
+// Product picture: the emoji the distributor picked with the category, or a sensible default by name.
+const GUESS = [[/water|juice|drink|cola|milk|soda/i, "🥤", "drinks"], [/biscuit|cookie|snack|chip|candy|sweet/i, "🍪", "snacks"], [/rice|noodle|bread|oil|flour|sugar|salt|tomato|food|bean/i, "🍚", "food"], [/soap|detergent|bleach|clean|tissue/i, "🧼", "household"], [/cream|lotion|tooth|shampoo|care/i, "🧴", "care"]];
+export function prodArt(i) {
+  let icon = i.icon, cat = i.category;
+  if (!icon) { const g = GUESS.find(([re]) => re.test(i.name || i.sku)); icon = g ? g[1] : "📦"; cat = g ? g[2] : "other"; }
+  return `<span class="emoji-art cat-${cat || "other"}" aria-hidden="true">${icon}</span>`;
+}
 
 const tok = () => sessionStorage.getItem("consign-token");
 export const getLedger = () => sessionStorage.getItem("consign-ledger");
@@ -41,10 +48,12 @@ const ICON = {
   "rep.html": '<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 12.5l2 2 4-4.5"/>',
   "shop.html": '<path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 01-8 0"/>',
   "funder.html": '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  "products.html": '<path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
   "verify.html": '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>',
 };
 const PAGES = [
   ["index.html", "Overview", "Overview", ["distributor_admin"]],
+  ["products.html", "Products", "Products", ["distributor_admin"]],
   ["rep.html", "Stock count", "Count", ["field_rep", "distributor_admin"]],
   ["shop.html", "Shop Till", "Shop Till", ["shop_owner", "shop_cashier"]],
   ["funder.html", "Funder", "Funder", ["funder", "distributor_admin"]],
@@ -67,16 +76,12 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
   const home = me ? HOME[role] : "/verify.html";
   const initials = me ? (me.user.label.match(/\(([^)]+)\)/)?.[1] || me.user.label).split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : "";
   document.body.classList.add("has-shell");
+  const first = me ? me.user.label.replace(/\s*\(.*\)/, "") : "";
   $("#head").innerHTML = `<div class="testnet-ribbon"><span class="badge badge-demo">Testnet</span><span>Payments between nodes are real testnet payments. Customer sales, seed history and the funder advance are simulated and labelled.</span></div>
-    <aside class="sidebar" aria-label="Main">
-      <a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span>Consign</span></a>
-      <nav class="side-nav" aria-label="Primary">${links.map(([h, t]) => `<a href="/${h}" ${h === active ? 'aria-current="page"' : ""}>${svg(ICON[h])}<span>${t}</span></a>`).join("")}</nav>
-      <div class="side-foot">
-        <span class="status-pill" data-connection-pill data-state="pending"><span class="status-dot"></span><span data-connection-label>Connecting…</span></span>
-        ${me ? `<button type="button" class="who-btn" id="whoBtn" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span><span class="who-text"><b>${esc(me.user.label.replace(/\s*\(.*\)/, ""))}</b><small>${esc((me.user.label.match(/\(([^)]+)\)/) || [])[1] || ROLE_NAME[role])}</small></span></button>` : ""}
-        <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle theme"></button>
-      </div></aside>
-    <header class="topbar"><a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span>Consign</span></a><span class="status-pill" data-connection-pill data-state="pending"><span class="status-dot"></span><span data-connection-label>Connecting…</span></span>${me ? `<button type="button" class="who-btn" id="whoBtn2" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span></button>` : ""}<button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle theme"></button></header>`;
+    <header class="topbar"><a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span class="brand-text"><b>Consign</b>${me ? `<small>${esc(first)}</small>` : "<small>Public verifier</small>"}</span></a>
+      <span class="status-pill" data-connection-pill data-state="pending"><span class="status-dot"></span><span data-connection-label>Connecting…</span></span>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle theme"></button>
+      ${me ? `<button type="button" class="who-btn" id="whoBtn" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span></button>` : ""}</header>`;
   const foot = $("#foot");
   foot.innerHTML = `${links.length ? `<nav class="mobile-dock" aria-label="Mobile navigation" style="grid-template-columns:repeat(${links.length},1fr)">${links.map(([h, , s]) => `<a href="/${h}" ${h === active ? 'aria-current="page"' : ""}>${svg(ICON[h])}${s}</a>`).join("")}</nav>` : ""}
     <div class="overlay drawer-overlay" id="consign-drawer" aria-hidden="true"><div class="drawer-panel" role="dialog" aria-modal="true"><div class="card-header"><h3 class="card-title" id="consign-drawer-title">Details</h3><button type="button" class="icon-btn" data-close-drawer aria-label="Close">×</button></div><div id="consign-drawer-body" class="stack-md"></div></div></div>`;
@@ -92,7 +97,7 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
       const ls = $("#ledgersel"); if (ls) ls.onchange = (e) => { sessionStorage.setItem("consign-ledger", e.target.value); location.reload(); };
       $("#signout").onclick = () => { sessionStorage.removeItem("consign-token"); sessionStorage.removeItem("consign-ledger"); location.href = "/verify.html"; };
     };
-    $("#whoBtn").onclick = openAccount; if ($("#whoBtn2")) $("#whoBtn2").onclick = openAccount;
+    $("#whoBtn").onclick = openAccount;
   }
   if (!me && publicOk) return { user: null, ledgers: [] };
   if (!me || !(allowed.includes("*") || allowed.includes(role))) { await signInCard(me, allowed); return null; }
