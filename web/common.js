@@ -89,7 +89,8 @@ export const relTime = (iso) => {
 };
 
 // Apply the saved theme before first paint (consign-ui.js uses the same storage key).
-(() => { let t = "light"; try { t = localStorage.getItem("consign_theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch { /* ignore */ } document.documentElement.setAttribute("data-theme", t); })();
+// Light mode only.
+document.documentElement.setAttribute("data-theme", "light"); try { localStorage.removeItem("consign_theme"); } catch { /* ignore */ }
 
 // toast(message, isError): thin wrapper over the pack's toast(title, message, variant).
 export function toast(msg, isErr = false) { UI.toast(msg, "", isErr ? "danger" : "success"); }
@@ -116,6 +117,7 @@ const PAGES = [
   ["funder.html", "Funder", "Funder", ["funder", "distributor_admin"]],
   ["verify.html", "Passport", "Passport", ["*"]],
 ];
+const isDemoUser = (id) => ["adminA", "adminB", "rep1", "owner1", "cashier1", "owner2", "funder1"].includes(id);
 const ROLE_NAME = { distributor_admin: "Distributor admin", field_rep: "Field rep", shop_owner: "Shop owner", shop_cashier: "Shop cashier", funder: "External funder" };
 const HOME = { distributor_admin: "/index.html", field_rep: "/rep.html", shop_owner: "/shop.html", shop_cashier: "/shop.html", funder: "/funder.html" };
 const svg = (p) => `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -130,7 +132,7 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
     const cur = getLedger();
     if (!me.ledgers.find((l) => l.id === cur)) sessionStorage.setItem("consign-ledger", me.ledgers[0]?.id || "");
   }
-  const home = me ? HOME[role] : "/verify.html";
+  const home = me ? HOME[role] : "/index.html";
   const initials = me ? (me.user.label.match(/\(([^)]+)\)/)?.[1] || me.user.label).split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : "";
   document.body.classList.add("has-shell");
   const first = me ? cleanName(me.user.label.replace(/\s*\(.*\)/, "")) : "";
@@ -139,11 +141,10 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
     : "";
   const showStatus = Boolean(me || publicOk);
   $("#head").innerHTML = `<div class="testnet-ribbon"><span class="badge badge-demo">Testnet</span><span>Fiber payments are real. Identities, customer sales and the funder advance are simulated.</span></div>
-    <div class="topbar-wrap"><header class="topbar"><a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span class="brand-text"><b>Consign</b>${me ? `<small>${esc(first)}</small>` : "<small>Public verifier</small>"}</span></a>
+    <div class="topbar-wrap"><header class="topbar"><a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span class="brand-text"><b>Consign</b>${me ? `<small>${esc(first)}</small>` : `<small>${publicOk ? "Public verifier" : "Sign in"}</small>`}</span></a>
       ${desktopNav}
       <div class="header-actions">
         ${showStatus ? `<span class="status-pill" data-connection-pill data-state="pending"><span class="status-dot"></span><span data-connection-label>Connecting…</span></span>` : ""}
-        <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle theme"></button>
         ${me ? `<button type="button" class="who-btn" id="whoBtn" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span></button>` : (publicOk ? `<a href="/index.html" class="btn btn-sm">Sign in</a>` : "")}
       </div></header></div>`;
   const foot = $("#foot");
@@ -155,43 +156,72 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
   if (me) {
     const openAccount = () => {
       openSheet("Account", `<div><div class="card-eyebrow">Signed in as</div><div style="font-weight:800;font-size:15px;margin-top:4px">${esc(cleanName(me.user.label))}</div><div class="sub">${esc(ROLE_NAME[role])}</div></div>
+        ${role === "distributor_admin" && !isDemoUser(me.user.id) ? `<div><div class="card-eyebrow">Invite code for your shops</div><div class="mono" style="font-weight:800;font-size:22px;margin-top:4px;letter-spacing:.06em">${esc(me.user.dist)}</div><div class="sub">Shops enter this on the sign-in page under "Join as a shop".</div></div>` : ""}
         ${me.ledgers.length ? `<div class="field"><label for="ledgersel">Shop and distributor</label><select class="select" id="ledgersel">${me.ledgers.map((l) => `<option value="${esc(l.id)}" ${l.id === getLedger() ? "selected" : ""}>${esc(cleanName(l.shop))} with ${esc(cleanName(l.dist))}</option>`).join("")}</select></div>` : ""}
-        <p class="sub">Testnet demo using a shared public password. Press T to switch theme.</p>`,
+        ${isDemoUser(me.user.id) ? '<p class="sub">Testnet demo using a shared public password.</p>' : ""}`,
         `<button class="btn btn-danger" id="signout">Sign out</button>`);
       const ls = $("#ledgersel"); if (ls) ls.onchange = (e) => { sessionStorage.setItem("consign-ledger", e.target.value); location.reload(); };
-      $("#signout").onclick = () => { sessionStorage.removeItem("consign-token"); sessionStorage.removeItem("consign-ledger"); location.href = "/verify.html"; };
+      $("#signout").onclick = signOut;
     };
     $("#whoBtn").onclick = openAccount;
   }
   if (!me && publicOk) return { user: null, ledgers: [] };
   if (!me || !(allowed.includes("*") || allowed.includes(role))) { await signInCard(me, allowed); return null; }
+  if (role === "distributor_admin" && !me.ledgers.length && active !== "verify.html") {
+    $("main").innerHTML = `<div class="login-wrap"><section class="card" style="padding:24px"><div class="card-eyebrow">Getting started</div><h1 class="page-title" style="margin-top:4px">Welcome, ${esc(me.user.label.match(/\(([^)]+)\)/)?.[1] || first)}</h1>
+      <p class="sub">You have no shops yet. Give this invite code to your first shop. They open Consign, choose "Join as a shop" and enter it.</p>
+      <div class="mono" id="invite" style="font-weight:800;font-size:30px;letter-spacing:.08em;margin:14px 0">${esc(me.user.dist)}</div>
+      <div class="row-inline"><button type="button" class="btn-graphic" id="copy-invite">Copy invite code</button></div>
+      <ol class="sub" style="margin:16px 0 0;padding-left:18px;display:grid;gap:6px"><li>The shop joins with your code and gets its own ledger with you.</li><li>You add your products, then send them stock. The shop signs to confirm it arrived.</li><li>Each sale the shop rings up pays you wholesale over Fiber.</li></ol></section></div>`;
+    $("#copy-invite").onclick = async () => { try { await navigator.clipboard.writeText(me.user.dist); toast("Invite code copied."); } catch { toast("Select the code and copy it.", true); } };
+    return null;
+  }
   return me;
 }
 
 async function signInCard(me, allowed) {
-  const demo = await fetch("/api/demo-users").then((r) => r.json());
   const main = $("main");
+  if (me) {
+    main.innerHTML = `<div class="login-wrap"><section class="card" style="padding:24px"><div class="card-eyebrow">Wrong page for your role</div><h1 class="page-title" style="margin-top:4px">This page is not for you</h1>
+      <p class="sub">You are signed in as ${esc(ROLE_NAME[me.user.role])}. This page is for: ${allowed.map((r) => ROLE_NAME[r] || r).join(", ")}.</p>
+      <div class="row-inline" style="margin-top:14px"><a class="btn-graphic" href="${HOME[me.user.role]}">Go to my page</a><button type="button" class="btn" id="so2">Sign out</button></div></section></div>`;
+    $("#so2").onclick = signOut; return;
+  }
+  const demo = await fetch("/api/demo-users").then((r) => r.json());
   const sub = { distributor_admin: "Sets rates, restocks, reads the books", field_rep: "Counts the shelf blind", shop_owner: "Runs the till, co-signs, pays", shop_cashier: "Rings up sales only", funder: "Read-only portfolio" };
-  main.innerHTML = `<div class="login-wrap"><section class="card" style="padding:24px"><div class="card-eyebrow">${me ? "Wrong role for this page" : "Sign in"}</div><h1 class="page-title" style="margin-top:4px">${me ? "This page is not for your role" : "Choose a demo role"}</h1>
-    <p class="sub">${me ? `You are signed in as ${esc(ROLE_NAME[me.user.role])}. This page requires: ${allowed.map((r) => ROLE_NAME[r] || r).join(", ")}.` : "Public testnet demo: every role shares the password below."}</p>
-    <form id="lf"><div class="demo-who" role="group" aria-label="Demo users">${demo.users.map((u, i) => `<button type="button" class="pick" data-u="${u.id}" aria-pressed="${i === 0}">${esc(cleanName(u.label))}<small>${esc(sub[u.role] || ROLE_NAME[u.role])}</small></button>`).join("")}</div>
-    <input type="hidden" id="lu" value="${demo.users[0].id}">
-    <div class="row-inline"><div class="field" style="flex:1;min-width:160px"><label for="lp">Password</label><input class="input" id="lp" type="text" value="${esc(demo.password)}" autocomplete="off" spellcheck="false" required></div><button type="submit" class="btn-graphic" id="lsub" style="align-self:flex-end">Sign in</button></div></form>
+  const field = (id, label, attrs = "") => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" ${attrs}></div>`;
+  main.innerHTML = `<div class="login-wrap"><section class="card" style="padding:24px"><div class="card-eyebrow">Welcome</div><h1 class="page-title" style="margin-top:4px">Consign</h1>
+    <p class="sub">Leave stock with a shop on credit. The shop pays wholesale on each sale, over Fiber.</p>
+    <div class="filter-row" role="tablist" style="margin:14px 0"><button type="button" class="chip" data-t="in" aria-pressed="true">Sign in</button><button type="button" class="chip" data-t="dist" aria-pressed="false">New distributor</button><button type="button" class="chip" data-t="shop" aria-pressed="false">Join as a shop</button></div>
+    <form id="f-in" class="stack-md" data-panel="in">${field("in-u", "Username", 'autocomplete="username" required')}${field("in-p", "Password", 'type="password" autocomplete="current-password" required')}<button type="submit" class="btn-graphic">Sign in</button></form>
+    <form id="f-dist" class="stack-md" data-panel="dist" hidden><p class="sub">Create the account for your distribution business. You get an invite code to give your shops.</p>${field("d-b", "Business name", 'autocomplete="organization" maxlength="60" required')}${field("d-u", "Choose a username", 'autocomplete="username" required')}${field("d-p", "Choose a password (8+ characters)", 'type="password" autocomplete="new-password" minlength="8" required')}<button type="submit" class="btn-graphic">Create distributor account</button></form>
+    <form id="f-shop" class="stack-md" data-panel="shop" hidden><p class="sub">Your distributor gives you an invite code. Enter it to open your shop's ledger with them.</p>${field("s-c", "Distributor invite code", 'autocomplete="off" spellcheck="false" required')}${field("s-n", "Shop name", 'maxlength="60" required')}${field("s-u", "Choose a username", 'autocomplete="username" required')}${field("s-p", "Choose a password (8+ characters)", 'type="password" autocomplete="new-password" minlength="8" required')}<button type="submit" class="btn-graphic">Open my shop</button></form>
     <div class="msg" id="lm" hidden role="status" style="margin-top:10px"></div>
+    <details style="margin-top:18px"><summary class="sub" style="cursor:pointer;font-weight:700">Just looking? Try the public demo</summary>
+      <p class="sub" style="margin-top:10px">Every demo role shares one public testnet password, filled in below.</p>
+      <form id="f-demo"><div class="demo-who" role="group" aria-label="Demo users">${demo.users.map((u, i) => `<button type="button" class="pick" data-u="${u.id}" aria-pressed="${i === 0}">${esc(cleanName(u.label))}<small>${esc(sub[u.role] || ROLE_NAME[u.role])}</small></button>`).join("")}</div>
+      <input type="hidden" id="lu" value="${demo.users[0].id}"><input type="hidden" id="lp" value="${esc(demo.password)}"><button type="submit" class="btn">Enter the demo</button></form></details>
     <p class="sub" style="margin-top:14px;text-align:center"><a href="/verify.html" class="text-link">Or open the public passport verifier (no sign-in needed) →</a></p></section></div>`;
+  const panels = [...main.querySelectorAll("[data-panel]")], chips = [...main.querySelectorAll("[data-t]")];
+  chips.forEach((c) => c.onclick = () => { chips.forEach((x) => x.setAttribute("aria-pressed", String(x === c))); panels.forEach((p) => { p.hidden = p.dataset.panel !== c.dataset.t; }); $("#lm").hidden = true; });
   main.querySelectorAll(".demo-who .pick").forEach((b) => b.onclick = () => { $("#lu").value = b.dataset.u; main.querySelectorAll(".demo-who .pick").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
-  $("#lf").onsubmit = async (e) => {
+  const submit = (form, path, bodyOf) => form.onsubmit = async (e) => {
     e.preventDefault();
-    const btn = $("#lsub");
-    btn.disabled = true;
+    const btn = form.querySelector("button[type=submit]"); btn.disabled = true;
     try {
-      const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: $("#lu").value, pw: $("#lp").value }) });
+      const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(bodyOf()) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error);
       sessionStorage.setItem("consign-token", j.token); sessionStorage.removeItem("consign-ledger");
       location.href = HOME[j.user.role];
     } catch (err) { say($("#lm"), humanError(err), "bad"); btn.disabled = false; }
   };
+  submit($("#f-in"), "/api/login", () => ({ id: $("#in-u").value, pw: $("#in-p").value }));
+  submit($("#f-demo"), "/api/login", () => ({ id: $("#lu").value, pw: $("#lp").value }));
+  submit($("#f-dist"), "/api/signup/distributor", () => ({ business: $("#d-b").value, username: $("#d-u").value, password: $("#d-p").value }));
+  submit($("#f-shop"), "/api/signup/shop", () => ({ code: $("#s-c").value, shop: $("#s-n").value, username: $("#s-u").value, password: $("#s-p").value }));
 }
+
+const signOut = () => { sessionStorage.removeItem("consign-token"); sessionStorage.removeItem("consign-ledger"); location.href = "/index.html"; };
 
 // Barcode helper: camera scan where the browser supports it, otherwise a text box (USB scanners type into it).
 export async function scanOnce(video) {

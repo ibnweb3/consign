@@ -16,7 +16,8 @@ let rpcId = 1;
 export async function rpc(node, method, params = {}, timeoutMs = 20000) {
   const n = NODES[node];
   if (!n) throw new Error(`unknown node ${node}`);
-  const token = process.env[`FIBER_TOKEN_${node.toUpperCase()}`] || FILE_TOKENS[node];
+  const tokenName = n.alias || node; // accounts created at run time share the demo node A and its token
+  const token = process.env[`FIBER_TOKEN_${tokenName.toUpperCase()}`] || FILE_TOKENS[tokenName];
   const r = await fetch(n.rpc, {
     method: "POST", signal: AbortSignal.timeout(timeoutMs),
     headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },

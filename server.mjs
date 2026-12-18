@@ -48,12 +48,27 @@ const USERS = [
   { id: "cashier1", role: "shop_cashier", shop: "shop1", label: "Shop cashier (Mama Ngozi)" },
   { id: "owner2", role: "shop_owner", shop: "shop2", label: "Shop owner (Bright Corner)" },
   { id: "funder1", role: "funder", label: "External funder (read only)" },
-].map((u) => ({ ...u, pw: DEMO_PW }));
+].map((u) => ({ ...u, pw: DEMO_PW, demo: true }));
 let sessions = load("sessions.json", {});
+
+// ---------- accounts people create themselves (data/accounts.json) ----------
+// A new distributor gets its own id, invite code, signing keys and admin login. Its Fiber payments run on the shared demo node A
+// (a real distributor would run their own node). Passwords are stored as salted scrypt hashes, never as text.
+let ACC = load("accounts.json", { dists: {}, shops: {}, users: [] });
+const hashPw = (pw) => { const salt = crypto.randomBytes(16).toString("hex"); return `${salt}:${crypto.scryptSync(pw, salt, 32).toString("hex")}`; };
+const pwMatches = (u, pw) => {
+  if (u.pw) return u.pw === pw;
+  const [salt, want] = String(u.pwh || ":").split(":"), got = crypto.scryptSync(String(pw), salt, 32).toString("hex");
+  return got.length === want.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want));
+};
+const saveAccounts = () => save("accounts.json", ACC);
+function wireDist(id) { NODES[id] = { ...NODES.A, alias: "A" }; SVC_PEERS[id] = SVC_PEERS.A; }
+Object.assign(DISTS, ACC.dists); Object.assign(SHOPS, ACC.shops); USERS.push(...ACC.users);
+for (const id of Object.keys(ACC.dists)) wireDist(id);
 
 // keys: one ed25519 pair per signing party
 let keys = load("keys.json", {});
-const PARTIES = ["consign", "dist:A", "dist:B", "shop:shop1", "shop:shop2"];
+const PARTIES = ["consign", "dist:A", "dist:B", "shop:shop1", "shop:shop2", ...Object.keys(ACC.dists).map((d) => `dist:${d}`), ...Object.keys(ACC.shops).map((s) => `shop:${s}`)];
 for (const who of PARTIES) {
   // migrate the old single-distributor key names
   if (!keys[who] && who === "dist:A" && keys.distributor) keys[who] = keys.distributor;
@@ -541,6 +556,25 @@ function userFrom(req) {
   const s = sessions[t]; if (!s) return null;
   return USERS.find((u) => u.id === s.id) || null;
 }
+function startSession(u) {
+  const token = crypto.randomBytes(18).toString("hex"); sessions[token] = { id: u.id, at: Date.now() }; saveAll();
+  return { token, user: { id: u.id, role: u.role, label: u.label, dist: u.dist, shop: u.shop } };
+}
+const cleanText = (s) => String(s || "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+function checkAccount(body) {
+  const username = String(body.username || "").trim().toLowerCase(), pw = String(body.password || "");
+  if (!/^[a-z0-9_]{3,24}$/.test(username)) throw httpErr(400, "Pick a username of 3 to 24 letters, numbers or underscores.");
+  if (pw.length < 8 || pw.length > 72) throw httpErr(400, "Use a password of at least 8 characters.");
+  if (USERS.some((u) => u.id.toLowerCase() === username)) throw httpErr(409, "That username is taken. Pick another.");
+  return { username, pw };
+}
+const newId = (prefix, taken) => { for (;;) { const id = prefix + crypto.randomBytes(3).toString("hex").toUpperCase().slice(0, 5); if (!taken[id]) return id; } };
+function ensureKeys(who) {
+  if (keys[who]) return;
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
+  keys[who] = { pub: publicKey.export({ type: "spki", format: "der" }).toString("hex"), priv: privateKey.export({ type: "pkcs8", format: "der" }).toString("hex") };
+  save("keys.json", keys);
+}
 function scopeLedger(user, L) {
   if (!L) throw httpErr(404, "Unknown ledger.");
   const ok = user.role === "funder" ? true
@@ -557,17 +591,40 @@ const pub = null;
 
 const routes = {
   "POST /api/login": R(pub, async ({ body }) => {
-    const u = USERS.find((x) => x.id === body.id && x.pw === body.pw);
-    if (!u) throw httpErr(401, "Wrong user or password.");
-    const token = crypto.randomBytes(18).toString("hex"); sessions[token] = { id: u.id, at: Date.now() }; saveAll();
-    return { token, user: { id: u.id, role: u.role, label: u.label, dist: u.dist, shop: u.shop } };
+    const want = String(body.id || "").trim().toLowerCase();
+    const u = USERS.find((x) => x.id.toLowerCase() === want && pwMatches(x, body.pw));
+    if (!u) throw httpErr(401, "Wrong username or password.");
+    return startSession(u);
   }),
-  "GET /api/demo-users": R(pub, async () => ({ password: DEMO_PW, users: USERS.map(({ id, role, label }) => ({ id, role, label })) })),
+  "POST /api/signup/distributor": R(pub, async ({ body }) => locked(async () => {
+    const business = cleanText(body.business), { username, pw } = checkAccount(body);
+    if (business.length < 2) throw httpErr(400, "Enter your business name (at least 2 letters).");
+    if (Object.keys(ACC.dists).length >= 40) throw httpErr(503, "This demo has reached its sign-up limit. Use the demo roles instead.");
+    const id = newId("D", DISTS);
+    DISTS[id] = ACC.dists[id] = { id, name: business };
+    ensureKeys(`dist:${id}`); wireDist(id);
+    const u = { id: username, role: "distributor_admin", dist: id, label: `Distributor admin (${business})`, pwh: hashPw(pw) };
+    USERS.push(u); ACC.users.push(u); saveAccounts(); saveAll();
+    return startSession(u);
+  })),
+  "POST /api/signup/shop": R(pub, async ({ body }) => locked(async () => {
+    const name = cleanText(body.shop), { username, pw } = checkAccount(body), code = String(body.code || "").trim().toUpperCase();
+    if (name.length < 2) throw httpErr(400, "Enter your shop name (at least 2 letters).");
+    if (!ACC.dists[code]) throw httpErr(404, "No distributor has that invite code. Ask your distributor for theirs.");
+    if (Object.keys(ACC.shops).length >= 200) throw httpErr(503, "This demo has reached its sign-up limit. Use the demo roles instead.");
+    const id = newId("S", SHOPS);
+    SHOPS[id] = ACC.shops[id] = { id, name };
+    ensureKeys(`shop:${id}`); openLedger(lid(code, id), true);
+    const u = { id: username, role: "shop_owner", shop: id, label: `Shop owner (${name})`, pwh: hashPw(pw) };
+    USERS.push(u); ACC.users.push(u); saveAccounts(); saveAll();
+    return startSession(u);
+  })),
+  "GET /api/demo-users": R(pub, async () => ({ password: DEMO_PW, users: USERS.filter((u) => u.demo).map(({ id, role, label }) => ({ id, role, label })) })),
   "GET /api/me": R(["*"], async ({ user }) => ({ user: { id: user.id, role: user.role, label: user.label, dist: user.dist, shop: user.shop },
     ledgers: mine(user).map((L) => ({ id: L.id, dist: DISTS[L.dist].name, shop: SHOPS[L.shop].name, tier: score(derive(L.log)).tier })) })),
   "GET /api/state": R(["*"], async ({ user, L }) => state(scopeLedger(user, L), user)),
   "GET /api/log": R(pub, async ({ L }) => { if (!L) throw httpErr(404, "Unknown ledger."); return { ledger: L.id, log: L.log, chain: verifyChain(L.log) }; }),
-  "GET /api/ledgers": R(pub, async () => ({ ledgers: allLedgers().map((L) => ({ id: L.id, dist: DISTS[L.dist].name, shop: SHOPS[L.shop].name, entries: L.log.length })) })),
+  "GET /api/ledgers": R(pub, async ({ user }) => ({ ledgers: allLedgers().filter((L) => !(ACC.dists[L.dist] || ACC.shops[L.shop]) || (user && mine(user).includes(L))).map((L) => ({ id: L.id, dist: DISTS[L.dist].name, shop: SHOPS[L.shop].name, entries: L.log.length })) })),
   "GET /api/peer": R(pub, async ({ q }) => { const dist = q.d === "B" ? "B" : "A"; return { address: SVC_PEERS[dist] || null, pubkey: (await rpc(dist, "node_info", {})).pubkey, dist }; }),
   "POST /api/faucet": R(pub, async ({ body }) => {
     if (!/^ckt1[a-z0-9]{40,200}$/.test(String(body.address || ""))) throw httpErr(400, "Bad address.");
@@ -660,6 +717,10 @@ const routes = {
     for (const id of Object.keys(ledgers)) delete ledgers[id];
     for (const f of fs.readdirSync(path.join(DATA, "ledgers"))) fs.unlinkSync(path.join(DATA, "ledgers", f));
     for (const k of Object.keys(CATALOG)) if (CATALOG[k].custom) delete CATALOG[k]; save("catalog.json", {});
+    for (const id of Object.keys(ACC.dists)) { delete DISTS[id]; delete NODES[id]; delete SVC_PEERS[id]; delete keys[`dist:${id}`]; }
+    for (const id of Object.keys(ACC.shops)) { delete SHOPS[id]; delete keys[`shop:${id}`]; }
+    for (const u of ACC.users) USERS.splice(USERS.indexOf(u), 1);
+    ACC = { dists: {}, shops: {}, users: [] }; saveAccounts(); save("keys.json", keys);
     pending = {}; ops = {}; outbox = {}; reconcile = []; registry = { passports: {}, challenges: {}, accepted: {} }; anchors = [];
     openLedger(lid("A", "shop1"), true); openLedger(lid("A", "shop2"), true); saveAll(); return { ok: true };
   }),
