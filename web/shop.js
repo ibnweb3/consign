@@ -76,9 +76,9 @@ async function run() {
     const demo = mode === "demo";
     $("#btn-start-node").hidden = demo; $("#btn-faucet-link").hidden = demo; $("#btn-faucet-claim").hidden = demo; $("#btn-open-channel").hidden = demo;
     if (demo) {
-      set("#step-node", "done", "Demo shop: this shop's Fiber node runs on the server and is already connected.");
-      set("#step-fund", "done", "Demo shop: funded by the server.");
-      set("#step-channel", channelReady() ? "done" : "active", channelReady() ? "Private channel to the distributor is open." : "Waiting for the server's channel.");
+      set("#step-node", "done", "Runs on the server. Connected.");
+      set("#step-fund", "done", "Funded by the server.");
+      set("#step-channel", channelReady() ? "done" : "active", channelReady() ? "Channel open." : "Waiting for the channel.");
       $("#setup-overall-badge").textContent = channelReady() ? "Demo shop ready" : "Waiting"; return;
     }
     const st = own.channel?.state?.state_name, ready = st === "ChannelReady";
@@ -93,9 +93,9 @@ async function run() {
   function renderOwner() {
     const el = $("#owner"); el.hidden = !isOwner; if (!isOwner) return;
     const s = state, f = floatTu(), need = liq?.three_day_need_tu ?? 0, low = f != null && f < need;
-    el.innerHTML = `<div class="card"><span class="card-eyebrow">Float in the Fiber channel</span><div class="metric-num tabular ${low ? "bad-text" : ""}">${f == null ? "–" : `${f} tu`}</div><p class="list-meta">${f == null ? "Float not readable right now." : `${low ? "Low: " : ""}Three days of wholesale payments is about ${need} tu (${esc(liq?.basis || "")}).${low ? " Open a replenishment channel before this runs dry." : ""}`}</p><button type="button" class="btn btn-sm" data-act="rotate" style="margin-top:8px">Open a replenishment channel</button></div>
-      <div class="card"><span class="card-eyebrow">Credit across distributors</span><div class="metric-num tabular">${exposure ? `${exposure.total_open_unpaid_tu} tu` : "–"}</div><p class="list-meta">${exposure ? `Unpaid stock across ${exposure.rows.length} distributor(s): ${exposure.rows.map((r) => `${esc(r.distributor.replace(" [Mock identity]", ""))} ${r.open_unpaid_tu}`).join(", ")}. Limit with this distributor: ${s.score.limit} tu.` : ""}</p></div>
-      <div class="card"><span class="card-eyebrow">Tier</span><div class="metric-num">${esc(s.score.tier)}</div><p class="list-meta">${esc(s.score.notes[0] || `Score ${s.score.total}. Higher scores earn a higher limit.`)}</p></div>`;
+    el.innerHTML = `<div class="card"><span class="card-eyebrow">Float in the Fiber channel</span><div class="metric-num tabular ${low ? "bad-text" : ""}">${f == null ? "–" : `${f} tu`}</div><p class="list-meta">${f == null ? "Float not readable right now." : `${low ? "Low: " : ""}Three days of sales is about ${need} tu.${low ? " Open a replenishment channel before this runs dry." : ""}`}</p><button type="button" class="btn btn-sm" data-act="rotate" style="margin-top:8px">Open a replenishment channel</button></div>
+      <div class="card"><span class="card-eyebrow">Credit across distributors</span><div class="metric-num tabular">${exposure ? `${exposure.total_open_unpaid_tu} tu` : "–"}</div><p class="list-meta">${exposure ? `Limit ${s.score.limit} tu` : ""}</p></div>
+      <div class="card"><span class="card-eyebrow">Tier</span><div class="metric-num">${esc(s.score.tier)}</div><p class="list-meta">${esc(s.score.notes[0] || `Score ${s.score.total}`)}</p></div>`;
     const fb = $("#float-badge"); fb.hidden = f == null; $("#pos-channel-balance").textContent = `${f} tu`;
   }
   function renderOps() {
@@ -142,7 +142,7 @@ async function run() {
     const stuck = !o.q || avail(o.i) < 1 || busy || low || (online() && !ready);
     $("#btn-pay-sale").disabled = stuck; $("#btn-pay-spinner").hidden = !busy;
     $("#btn-pay-label").textContent = busy ? "Settling over Fiber…" : online() ? "Record Sale & Pay Wholesale" : "Record Sale (queue, no signal)";
-    $("#pay-note").textContent = isOwner ? "One real Fiber payment to the distributor for this product." : "The owner's node pays the distributor.";
+    $("#pay-note").textContent = isOwner ? "One real Fiber payment." : "Paid by the owner's node.";
   }
   function showReceipt() {
     const r = receipt; $("#pos-receipt").hidden = !r; if (!r) return;

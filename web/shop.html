@@ -35,7 +35,7 @@
     <section class="card card-tight" id="modebox" style="margin-bottom:16px" hidden>
       <div class="row-between" style="gap:12px;flex-wrap:wrap">
         <div><strong style="font-size:14px">Which Fiber node pays?</strong>
-          <p class="list-meta">Demo shop: instant, its node runs on the server. My own browser shop: a real Fiber node in this tab, about two minutes of setup.</p></div>
+          <p class="list-meta">Demo is instant. Your own shop runs a real node in this tab.</p></div>
         <div class="seg-group" role="group" aria-label="Fiber node" id="mode-group">
           <button type="button" data-mode="demo" aria-pressed="true">Demo shop</button>
           <button type="button" data-mode="own" aria-pressed="false">My own browser shop</button>
@@ -84,7 +84,7 @@
 
     <!-- Needs the owner's signature -->
     <section class="card" id="opsbox" style="margin-bottom:16px" hidden>
-      <div class="card-header"><div><h2 class="card-title">Needs your signature</h2><p class="list-meta">Deliveries and counts only enter the shared log once you co-sign. If you do not, the distributor can finalize after the grace period and the entry is marked “shop did not sign”.</p></div></div>
+      <div class="card-header"><div><h2 class="card-title">Needs your signature</h2><p class="list-meta">Nothing is logged until you sign.</p></div></div>
       <div class="scroll"><table><tbody id="ops"></tbody></table></div>
     </section>
 
@@ -188,7 +188,7 @@
     </section>
 
     <section class="card" id="retbox" style="margin-top:16px" hidden>
-      <div class="card-header"><div><h2 class="card-title">Return stock to the distributor</h2><p class="list-meta">The distributor co-signs before the stock leaves your unpaid total.</p></div></div>
+      <div class="card-header"><div><h2 class="card-title">Return stock to the distributor</h2><p class="list-meta">The distributor co-signs.</p></div></div>
       <div class="row-inline">
         <label>Item <select class="select" id="rsku"></select></label>
         <label>Units <input class="input" id="rqty" type="number" min="1" value="1" style="width:80px"></label>
@@ -204,7 +204,7 @@
 
     <div class="legend-strip" style="margin-top:16px">
       <strong>Rolling micro-float:</strong>
-      The shop keeps retail margin locally and holds only a small working float in the Fiber channel instead of prepaying all of its shelf stock.
+      Margin stays with the shop. Only a small float sits in the channel.
     </div>
   </main>
 
