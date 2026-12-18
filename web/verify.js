@@ -1,6 +1,6 @@
 // Passport and verify. The handoff pack's layout (verify.html). Every check runs in this browser:
 // SHA-256 hash recompute, Ed25519 signatures, Merkle root against the CKB anchor, passport expiry, challenge and revocation.
-import { api, $, esc, short, boot, getLedger, toast, UI } from "/common.js";
+import { api, $, esc, short, boot, getLedger, toast, UI, cleanName, humanError } from "/common.js";
 const me = await boot("verify.html", ["*"], true);
 const enc = new TextEncoder();
 const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -23,14 +23,58 @@ async function verifySig(pub, text, sig) {
 const entryHash = (e) => sha(`${e.index}${e.timestamp}${e.event_type}${JSON.stringify(e.payload)}${e.prev_hash}`);
 
 const setText = (id, v) => { const el = $(id); if (el) el.textContent = String(v ?? "—"); };
-const say = (el, text, kind) => { el.hidden = !text; el.className = `msg ${kind || ""}`; el.textContent = text; };
+const say = (el, text, kind) => { if (!el) return; el.hidden = !text; el.className = `msg ${kind || ""}`; el.textContent = text; };
+
+const canIssue = !!(me?.user && ["distributor_admin", "shop_owner"].includes(me.user.role));
+$("#issue-form").hidden = !canIssue;
+$("#passport-signin-note").hidden = canIssue;
 
 const ledgers = (await api("/api/ledgers")).ledgers;
 let current = getLedger() && ledgers.find((l) => l.id === getLedger()) ? getLedger() : ledgers[0].id;
-$("#lsel").innerHTML = ledgers.map((l) => `<option value="${esc(l.id)}" ${l.id === current ? "selected" : ""}>${esc(l.shop)} with ${esc(l.dist)} (${l.entries} entries)</option>`).join("");
-$("#lsel").onchange = (e) => { current = e.target.value; checkAll(); };
+$("#lsel").innerHTML = ledgers.map((l) => `<option value="${esc(l.id)}" ${l.id === current ? "selected" : ""}>${esc(cleanName(l.shop))} · ${esc(cleanName(l.dist))} (${l.entries})</option>`).join("");
 
 let log = [], headHash = "GENESIS", chainOk = false, firstBad = -1, tampered = false, showAll = false, lastPassport = null, passportOk = null, passportJson = null;
+
+function syncPassportControls() {
+  const has = !!lastPassport;
+  $("#btn-verify-passport").disabled = !has;
+  $("#btn-copy-passport").disabled = !has;
+  $("#btn-download-passport").disabled = !has;
+  $("#passport-controls-hint").hidden = has;
+}
+
+function resetPassportUi() {
+  lastPassport = null; passportOk = null; passportJson = null;
+  setText("#passport-kicker", "Consign Credit Passport");
+  setText("#passport-shop-name", "No passport loaded");
+  setText("#passport-shop-id", "Issue one below, or paste one someone gave you");
+  setText("#passport-tier", "—");
+  setText("#passport-score", "—");
+  setText("#passport-limit", "—");
+  setText("#passport-volume", "—");
+  setText("#passport-shrinkage", "—");
+  setText("#passport-payments", "—");
+  setText("#passport-issued-at", "valid until: —");
+  setText("#passport-head-hash", "—");
+  setText("#passport-sig", "—");
+  $("#passport-qr").innerHTML = '<span style="font-size:10px;text-align:center;font-weight:700">—</span>';
+  $("#passport-json-pre").textContent = "No passport loaded yet.";
+  $("#pp").innerHTML = "";
+  setText("#check-sig-status", "Not loaded");
+  $("#check-sig-status").style.color = "";
+  setText("#check-sig-meta", "Load a passport to check it");
+  syncPassportControls();
+}
+
+$("#lsel").onchange = (e) => {
+  current = e.target.value;
+  tampered = false;
+  const b = $("#btn-tamper-toggle");
+  b.classList.remove("is-active-toggle");
+  b.textContent = "Simulate Tamper (View Only)";
+  resetPassportUi();
+  checkAll();
+};
 
 // ---------- chain ----------
 async function checkChain() {
@@ -48,7 +92,7 @@ async function checkChain() {
   setText("#chaintitle", `Hash-Chain Explorer · ${log.length} linked entries`);
   $("#more").hidden = log.length <= 8; $("#more").textContent = showAll ? "Show only the latest 8" : `Show all ${log.length} entries`;
 
-  setText("#check-chain-status", chainOk ? "VALID" : "INVALID");
+  setText("#check-chain-status", chainOk ? "Valid" : "Invalid");
   $("#check-chain-status").style.color = chainOk ? "var(--accent)" : "var(--danger)";
   setText("#check-chain-meta", chainOk ? `${log.length} entries, every hash recomputed here. Head ${short(headHash)}` : `Broken at entry #${firstBad}. Something was changed after it was written.`);
   setText("#check-fiber-count", real);
@@ -73,15 +117,16 @@ function paintBanner() {
   $("#verify-status-banner").dataset.state = allOk ? "valid" : "invalid";
   setText("#verify-status-title", !chainOk ? "Integrity check failed" : passportOk === false ? "Passport check failed" : passportOk ? "Chain & passport verified" : "Chain verified");
   setText("#verify-status-detail", !chainOk ? (tampered ? `Broken at #${firstBad}: one entry was changed in this page's memory (view only), so its recomputed hash no longer matches.` : `Broken at #${firstBad}. Something was changed after it was written.`) : `All ${log.length} entries intact, each hash recomputed here.${passportOk ? " Passport signatures, expiry and challenge are valid." : lastPassport ? "" : " Issue or paste a passport to check it too."}`);
-  const b = $("#passport-status-badge"); b.textContent = allOk ? "VALID" : "INVALID"; b.className = `badge ${allOk ? "badge-live" : "badge-danger"}`;
+  const b = $("#passport-status-badge"); b.textContent = allOk ? "Valid" : "Invalid"; b.className = `badge ${allOk ? "badge-live" : "badge-danger"}`;
+  UI.setConnectionStatus(chainOk ? "online" : "offline", chainOk ? "Verified locally" : "Check failed");
 }
 function paintCard() {
   const p = lastPassport, b = p?.body;
   $("#passport-card").classList.toggle("is-invalid", !chainOk || passportOk === false);
   if (!b) { return; }
   setText("#passport-kicker", `Consign Credit Passport #${b.passport_seq}`);
-  setText("#passport-shop-name", b.subject.name || b.subject.shop);
-  setText("#passport-shop-id", `${b.issued_by.name || ""} · shop_id: ${b.subject.shop}`);
+  setText("#passport-shop-name", cleanName(b.subject.name || b.subject.shop));
+  setText("#passport-shop-id", `Issued by ${cleanName(b.issued_by.name || b.issued_by.dist || "")}`);
   setText("#passport-tier", `${b.tier} Tier`);
   setText("#passport-score", b.score); setText("#passport-limit", `${b.limit_tu} tu`);
   setText("#passport-volume", b.real_sale_entries); setText("#passport-shrinkage", b.mock_sale_entries); setText("#passport-payments", b.chain.length);
@@ -113,6 +158,7 @@ async function checkAnchors() {
 // ---------- passport ----------
 async function showPassport(p) {
   lastPassport = p;
+  syncPassportControls();
   const b = p.body, text = JSON.stringify(b);
   const d = await verifySig(p.signatures.distributor.public_key, text, p.signatures.distributor.signature);
   const s = await verifySig(p.signatures.shop.public_key, text, p.signatures.shop.signature);
@@ -143,28 +189,46 @@ async function showPassport(p) {
     <h3 class="card-eyebrow" style="margin-top:10px;display:block">Payment proofs</h3><p class="mono sub mono-break">${proofs.length ? proofs.map(esc).join("<br>") : "No real payments yet."}</p>
     <h3 class="card-eyebrow" style="margin-top:10px;display:block">Read this before trusting it</h3><ul class="sub" style="padding-left:18px">${b.caveats.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   passportJson = JSON.stringify(p, null, 2);
-  setText("#check-sig-status", passportOk ? "VALID" : "INVALID"); $("#check-sig-status").style.color = passportOk ? "var(--accent)" : "var(--danger)";
+  setText("#check-sig-status", passportOk ? "Valid" : "Invalid"); $("#check-sig-status").style.color = passportOk ? "var(--accent)" : "var(--danger)";
   setText("#check-sig-meta", passportOk ? "Distributor, shop and Consign signatures valid; not expired; latest and not revoked" : "At least one signature, expiry, revocation or key check failed");
   paintBanner(); paintCard();
 }
 const imsg = (text, kind = "bad") => say($("#imsg"), text, kind);
-$("#issue").onclick = async () => {
-  if (!me?.user) return imsg("Sign in as the shop owner or a distributor admin to issue a passport.");
+$("#issue-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  if (!canIssue) return imsg("Sign in as the shop owner or a distributor admin to issue a passport.");
+  const btn = $("#issue"); btn.disabled = true;
   try { imsg(""); await showPassport(await api(`/api/passport?l=${current}${$("#nonce").value ? `&nonce=${encodeURIComponent($("#nonce").value.trim())}` : ""}`)); }
-  catch (e) { imsg(e.message); }
+  catch (e) { imsg(humanError(e)); }
+  finally { btn.disabled = false; }
 };
-$("#pcheck").onclick = async () => { try { imsg(""); await showPassport(JSON.parse($("#pin").value)); } catch (e) { imsg(`Could not read that passport: ${e.message}`); } };
+$("#pcheck").onclick = async () => {
+  try { imsg(""); await showPassport(JSON.parse($("#pin").value)); }
+  catch (e) { imsg(e instanceof SyntaxError ? "That is not valid passport JSON." : `Could not read that passport: ${humanError(e)}`); }
+};
 
 // ---------- controls (the pack binds these ids to the hooks) ----------
-async function checkAll() { await checkChain(); await checkAnchors(); if (lastPassport) await showPassport(lastPassport); }
+async function checkAll() {
+  try {
+    await checkChain();
+    await checkAnchors();
+    if (lastPassport) await showPassport(lastPassport);
+  } catch (e) {
+    $("#verify-status-banner").dataset.state = "invalid";
+    setText("#verify-status-title", "Could not verify");
+    setText("#verify-status-detail", humanError(e));
+    UI.setConnectionStatus("offline", "Check failed");
+  }
+}
 window.ConsignHooks.onVerifyChain = async () => { await checkAll(); toast(chainOk ? "Chain re-checked: every hash recomputed and valid." : "Chain check failed.", !chainOk); };
-window.ConsignHooks.onVerifyPassport = async () => { if (!lastPassport) return toast("Issue a passport, or paste one, first.", true); await showPassport(lastPassport); toast(passportOk ? "Passport verified." : "Passport check failed.", !passportOk); };
-window.ConsignHooks.onCopyPassport = () => passportJson ? UI.copyText(passportJson, $("#btn-copy-passport")) : toast("No passport loaded yet.", true);
-window.ConsignHooks.onDownloadPassport = () => { if (!passportJson) return toast("No passport loaded yet.", true); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([passportJson], { type: "application/json" })); a.download = "consign-passport.json"; a.click(); URL.revokeObjectURL(a.href); };
+window.ConsignHooks.onVerifyPassport = async () => { if (!lastPassport) return; await showPassport(lastPassport); toast(passportOk ? "Passport verified." : "Passport check failed.", !passportOk); };
+window.ConsignHooks.onCopyPassport = () => { if (passportJson) UI.copyText(passportJson, $("#btn-copy-passport")); };
+window.ConsignHooks.onDownloadPassport = () => { if (!passportJson) return; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([passportJson], { type: "application/json" })); a.download = "consign-passport.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 $("#btn-tamper-toggle").onclick = async () => {
   tampered = !tampered; const b = $("#btn-tamper-toggle");
   b.classList.toggle("is-active-toggle", tampered); b.textContent = tampered ? "Reset Tamper View" : "Simulate Tamper (View Only)";
   await checkAll();
 };
 $("#more").onclick = () => { showAll = !showAll; checkChain(); };
+resetPassportUi();
 await checkAll();

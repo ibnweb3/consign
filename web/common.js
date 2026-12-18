@@ -20,11 +20,68 @@ export async function api(path, body) {
   if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
   return j;
 }
+export const cleanName = (s) => String(s ?? "").replace(/\s*\[Mock identity\]\s*/gi, "").trim();
+export const EVENT_TITLE = {
+  SALE: "Sale",
+  RESTOCK: "Delivery",
+  RETURN: "Return",
+  STOCK_COUNT: "Stock count",
+  VARIANCE: "Missing stock",
+  VARIANCE_SETTLED: "Missing stock paid",
+  SETTINGS: "Rates changed",
+  FUNDER_PAID: "Funder paid",
+  PASSPORT_ACCEPTED: "Passport accepted",
+  GENESIS: "Ledger opened"
+};
+export const REASON_LABEL = {
+  SOLD_UNLOGGED: "Sold, not logged",
+  DAMAGED: "Damaged",
+  EXPIRED: "Expired",
+  SHORT: "Missing"
+};
+export const ACTOR_LABEL = {
+  adminA: "Northgate admin",
+  adminB: "Eastline admin",
+  rep1: "Field rep",
+  owner1: "Mama Ngozi",
+  cashier1: "Cashier",
+  owner2: "Bright Corner",
+  funder1: "Funder"
+};
+export const actorName = (id) => ACTOR_LABEL[id] || String(id || "");
+export function skuName(sku, items) {
+  const hit = items?.find((i) => i.sku === sku);
+  if (hit?.name) return hit.name;
+  return String(sku || "")
+    .toLowerCase()
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+export function humanError(err) {
+  const raw = String((err && err.message) || err || "").trim();
+  const lower = raw.toLowerCase();
+  if (!raw) return "Something went wrong. Please try again.";
+  if (lower.includes("failed to fetch") || lower.includes("networkerror") || lower.includes("load failed") || lower.includes("econnrefused")) {
+    return "Could not reach the server. Check your connection and try again.";
+  }
+  if (raw.includes("SOLD_UNLOGGED, DAMAGED, EXPIRED, SHORT")) {
+    return raw.replace(/\(SOLD_UNLOGGED, DAMAGED, EXPIRED, SHORT\)/g, "(Sold not logged, Damaged, Expired, or Missing)");
+  }
+  if (lower === "bad json") return "That is not valid JSON.";
+  if (lower.startsWith("sign in first")) return "Please sign in to continue.";
+  if (/^faucet said \d+/i.test(raw)) return "The testnet faucet is busy right now. Try again in a minute.";
+  if (/^could not publish the anchor:/i.test(raw)) return "Could not publish to CKB testnet right now. Try again in a moment.";
+  if (/^could not send:/i.test(raw) || lower.includes("jsonrpc") || lower.includes("rpc error") || lower.includes("insufficient") || lower.includes("timeout") || lower.includes("timed out") || lower.includes("peer") || lower.includes("websocket")) {
+    return UI.humanizeFiberError(raw.replace(/^Could not send:\s*/i, "").replace(/\.\s*Nothing was logged\.?$/i, ""));
+  }
+  return raw;
+}
+
 export const $ = (s, el = document) => el.querySelector(s);
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 export const short = (h) => (h && h.length > 14 ? `${h.slice(0, 8)}…${h.slice(-6)}` : h || "");
 export const money = (n) => `${Math.round(n * 100) / 100} tu`;
-export function say(el, text, kind = "") { el.className = `msg ${kind}`; el.textContent = text; el.hidden = !text; }
+export function say(el, text, kind = "") { if (!el) return; el.className = `msg ${kind}`; el.textContent = text; el.hidden = !text; }
 export const sha256Hex = async (buf) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", buf))].map((b) => b.toString(16).padStart(2, "0")).join("");
 export const relTime = (iso) => {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -76,23 +133,30 @@ export async function boot(active, allowed = ["*"], publicOk = false) {
   const home = me ? HOME[role] : "/verify.html";
   const initials = me ? (me.user.label.match(/\(([^)]+)\)/)?.[1] || me.user.label).split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase() : "";
   document.body.classList.add("has-shell");
-  const first = me ? me.user.label.replace(/\s*\(.*\)/, "") : "";
-  $("#head").innerHTML = `<div class="testnet-ribbon"><span class="badge badge-demo">Testnet</span><span>Fiber payments are real. Customer sales and the funder advance are simulated.</span></div>
-    <header class="topbar"><a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span class="brand-text"><b>Consign</b>${me ? `<small>${esc(first)}</small>` : "<small>Public verifier</small>"}</span></a>
-      <span class="status-pill" data-connection-pill data-state="pending"><span class="status-dot"></span><span data-connection-label>Connecting…</span></span>
-      <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle theme"></button>
-      ${me ? `<button type="button" class="who-btn" id="whoBtn" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span></button>` : ""}</header>`;
+  const first = me ? cleanName(me.user.label.replace(/\s*\(.*\)/, "")) : "";
+  const desktopNav = links.length > 1
+    ? `<nav class="segmented-nav" aria-label="Main navigation"><span class="nav-pill" aria-hidden="true"></span>${links.map(([h, full]) => `<a href="/${h}" ${h === active ? 'aria-current="page"' : ""}>${full}</a>`).join("")}</nav>`
+    : "";
+  const showStatus = Boolean(me || publicOk);
+  $("#head").innerHTML = `<div class="testnet-ribbon"><span class="badge badge-demo">Testnet</span><span>Fiber payments are real. Identities, customer sales and the funder advance are simulated.</span></div>
+    <div class="topbar-wrap"><header class="topbar"><a href="${home}" class="brand"><span class="brand-mark" aria-hidden="true">${UI.icons.logo}</span><span class="brand-text"><b>Consign</b>${me ? `<small>${esc(first)}</small>` : "<small>Public verifier</small>"}</span></a>
+      ${desktopNav}
+      <div class="header-actions">
+        ${showStatus ? `<span class="status-pill" data-connection-pill data-state="pending"><span class="status-dot"></span><span data-connection-label>Connecting…</span></span>` : ""}
+        <button type="button" class="icon-btn" data-theme-toggle aria-label="Toggle theme"></button>
+        ${me ? `<button type="button" class="who-btn" id="whoBtn" aria-label="Account and settings"><span class="avatar" aria-hidden="true">${esc(initials)}</span></button>` : (publicOk ? `<a href="/index.html" class="btn btn-sm">Sign in</a>` : "")}
+      </div></header></div>`;
   const foot = $("#foot");
-  foot.innerHTML = `${links.length ? `<nav class="mobile-dock" aria-label="Mobile navigation" style="grid-template-columns:repeat(${links.length},1fr)">${links.map(([h, , s]) => `<a href="/${h}" ${h === active ? 'aria-current="page"' : ""}>${svg(ICON[h])}${s}</a>`).join("")}</nav>` : ""}
+  foot.innerHTML = `${links.length > 1 ? `<nav class="mobile-dock" aria-label="Mobile navigation" style="grid-template-columns:repeat(${links.length},1fr)">${links.map(([h, , s]) => `<a href="/${h}" ${h === active ? 'aria-current="page"' : ""}>${svg(ICON[h])}${s}</a>`).join("")}</nav>` : ""}
     <div class="overlay drawer-overlay" id="consign-drawer" aria-hidden="true"><div class="drawer-panel" role="dialog" aria-modal="true"><div class="card-header"><h3 class="card-title" id="consign-drawer-title">Details</h3><button type="button" class="icon-btn" data-close-drawer aria-label="Close">×</button></div><div id="consign-drawer-body" class="stack-md"></div></div></div>`;
   UI.applyTheme(document.documentElement.getAttribute("data-theme") || "light");
   UI.positionNavPill(); document.fonts?.ready.then(UI.positionNavPill); setTimeout(UI.positionNavPill, 80);
   if (me) UI.setConnectionStatus("pending", "Signed in");
   if (me) {
     const openAccount = () => {
-      openSheet("Account", `<div><div class="card-eyebrow">Signed in as</div><div style="font-weight:800;font-size:15px;margin-top:4px">${esc(me.user.label)}</div><div class="sub">${esc(ROLE_NAME[role])}</div></div>
-        ${me.ledgers.length ? `<div class="field"><label for="ledgersel">Shop and distributor</label><select class="select" id="ledgersel">${me.ledgers.map((l) => `<option value="${esc(l.id)}" ${l.id === getLedger() ? "selected" : ""}>${esc(l.shop)} with ${esc(l.dist)}</option>`).join("")}</select></div>` : ""}
-        <p class="sub">Everything here is Fiber and CKB testnet. Demo users share one public password on purpose. Press T to switch light and dark.</p>`,
+      openSheet("Account", `<div><div class="card-eyebrow">Signed in as</div><div style="font-weight:800;font-size:15px;margin-top:4px">${esc(cleanName(me.user.label))}</div><div class="sub">${esc(ROLE_NAME[role])}</div></div>
+        ${me.ledgers.length ? `<div class="field"><label for="ledgersel">Shop and distributor</label><select class="select" id="ledgersel">${me.ledgers.map((l) => `<option value="${esc(l.id)}" ${l.id === getLedger() ? "selected" : ""}>${esc(cleanName(l.shop))} with ${esc(cleanName(l.dist))}</option>`).join("")}</select></div>` : ""}
+        <p class="sub">Testnet demo using a shared public password. Press T to switch theme.</p>`,
         `<button class="btn btn-danger" id="signout">Sign out</button>`);
       const ls = $("#ledgersel"); if (ls) ls.onchange = (e) => { sessionStorage.setItem("consign-ledger", e.target.value); location.reload(); };
       $("#signout").onclick = () => { sessionStorage.removeItem("consign-token"); sessionStorage.removeItem("consign-ledger"); location.href = "/verify.html"; };
@@ -108,21 +172,24 @@ async function signInCard(me, allowed) {
   const demo = await fetch("/api/demo-users").then((r) => r.json());
   const main = $("main");
   const sub = { distributor_admin: "Sets rates, restocks, reads the books", field_rep: "Counts the shelf blind", shop_owner: "Runs the till, co-signs, pays", shop_cashier: "Rings up sales only", funder: "Read-only portfolio" };
-  main.innerHTML = `<div class="login-wrap"><section class="card" style="padding:26px"><div class="card-eyebrow">${me ? "Wrong role for this page" : "Sign in"}</div><h1 class="page-title" style="margin-top:4px">${me ? "This page is not for your role" : "Choose who you are"}</h1>
-    <p class="sub">${me ? `You are signed in as ${esc(ROLE_NAME[me.user.role])}. This page is for: ${allowed.map((r) => ROLE_NAME[r] || r).join(", ")}. Pick another demo user to continue.` : "This is a public testnet demo, so every demo user shares one password, shown here on purpose. Each role sees and can do different things."}</p>
-    <form id="lf"><div class="demo-who" role="group" aria-label="Demo users">${demo.users.map((u, i) => `<button type="button" class="pick" data-u="${u.id}" aria-pressed="${i === 0}">${esc(u.label)}<small>${esc(sub[u.role] || ROLE_NAME[u.role])}</small></button>`).join("")}</div>
+  main.innerHTML = `<div class="login-wrap"><section class="card" style="padding:24px"><div class="card-eyebrow">${me ? "Wrong role for this page" : "Sign in"}</div><h1 class="page-title" style="margin-top:4px">${me ? "This page is not for your role" : "Choose a demo role"}</h1>
+    <p class="sub">${me ? `You are signed in as ${esc(ROLE_NAME[me.user.role])}. This page requires: ${allowed.map((r) => ROLE_NAME[r] || r).join(", ")}.` : "Public testnet demo: every role shares the password below."}</p>
+    <form id="lf"><div class="demo-who" role="group" aria-label="Demo users">${demo.users.map((u, i) => `<button type="button" class="pick" data-u="${u.id}" aria-pressed="${i === 0}">${esc(cleanName(u.label))}<small>${esc(sub[u.role] || ROLE_NAME[u.role])}</small></button>`).join("")}</div>
     <input type="hidden" id="lu" value="${demo.users[0].id}">
-    <div class="row-inline"><div class="field" style="flex:1;min-width:160px"><label for="lp">Password</label><input class="input" id="lp" type="text" value="${esc(demo.password)}" autocomplete="off" spellcheck="false"></div><button type="submit" class="btn-graphic" style="align-self:flex-end">Sign in</button></div></form>
-    <div class="msg" id="lm" hidden role="status" style="margin-top:10px"></div></section></div>`;
+    <div class="row-inline"><div class="field" style="flex:1;min-width:160px"><label for="lp">Password</label><input class="input" id="lp" type="text" value="${esc(demo.password)}" autocomplete="off" spellcheck="false" required></div><button type="submit" class="btn-graphic" id="lsub" style="align-self:flex-end">Sign in</button></div></form>
+    <div class="msg" id="lm" hidden role="status" style="margin-top:10px"></div>
+    <p class="sub" style="margin-top:14px;text-align:center"><a href="/verify.html" class="text-link">Or open the public passport verifier (no sign-in needed) →</a></p></section></div>`;
   main.querySelectorAll(".demo-who .pick").forEach((b) => b.onclick = () => { $("#lu").value = b.dataset.u; main.querySelectorAll(".demo-who .pick").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); });
   $("#lf").onsubmit = async (e) => {
     e.preventDefault();
+    const btn = $("#lsub");
+    btn.disabled = true;
     try {
       const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: $("#lu").value, pw: $("#lp").value }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error);
       sessionStorage.setItem("consign-token", j.token); sessionStorage.removeItem("consign-ledger");
       location.href = HOME[j.user.role];
-    } catch (err) { say($("#lm"), err.message, "bad"); }
+    } catch (err) { say($("#lm"), humanError(err), "bad"); btn.disabled = false; }
   };
 }
 

@@ -26,7 +26,7 @@
         <p class="page-sub">Checked in your browser. No sign-in needed.</p>
       </div>
       <div class="row-wrap">
-        <label class="row-inline" for="lsel"><span class="list-meta">Ledger</span><select class="select" id="lsel"></select></label>
+        <label class="row-inline" for="lsel"><span class="list-meta">Ledger</span><select class="select ledger-picker" id="lsel"></select></label>
         <button type="button" class="btn btn-sm" id="btn-flip-passport">Flip Card</button>
         <button type="button" class="btn btn-sm" id="btn-tamper-toggle">Simulate Tamper (View Only)</button>
       </div>
@@ -87,13 +87,13 @@
                   <div><span>Log Head Hash</span><strong id="passport-head-hash">—</strong></div>
                   <div><span>Distributor / Shop / Consign keys</span><strong id="passport-sig">—</strong></div>
                 </div>
-                <div class="qr-slot" id="passport-qr" aria-label="Visual fingerprint of the signature, not a scannable code">
+                <div class="qr-slot" id="passport-qr" aria-label="Visual hash fingerprint, not a scannable code">
                   <span style="font-size:10px;text-align:center;font-weight:700">—</span>
                 </div>
               </div>
 
-              <div style="font-size:11px;color:rgba(243,247,245,0.64)" id="passport-verifier-note">
-                The grid is a visual fingerprint, not a scannable code. Proofs verify recorded Fiber payments and intact chain order; physical counts remain the safeguard against off-book cash sales.
+              <div style="font-size:11px;color:rgba(243,247,245,0.68)" id="passport-verifier-note">
+                The pattern is a visual hash fingerprint, not a scannable QR code. Proofs verify recorded Fiber payments and chain order; physical counts remain the safeguard against off-book sales.
               </div>
             </div>
           </div>
@@ -109,10 +109,11 @@
 
         <div class="grid-tiles">
           <button type="button" class="btn-graphic" id="btn-verify-chain">Verify Chain</button>
-          <button type="button" class="btn" id="btn-verify-passport">Verify Passport</button>
-          <button type="button" class="btn" id="btn-copy-passport">Copy JSON</button>
-          <button type="button" class="btn" id="btn-download-passport">Download JSON</button>
+          <button type="button" class="btn" id="btn-verify-passport" disabled>Verify Passport</button>
+          <button type="button" class="btn" id="btn-copy-passport" disabled>Copy JSON</button>
+          <button type="button" class="btn" id="btn-download-passport" disabled>Download JSON</button>
         </div>
+        <p class="list-meta" id="passport-controls-hint" style="margin:0">Issue or paste a passport below to verify, copy, or download.</p>
 
         <div class="field">
           <label for="passport-json-pre">Signed Passport Payload (JSON)</label>
@@ -147,7 +148,7 @@
       <button type="button" class="accordion-toggle" id="chain-toggle" aria-expanded="true" aria-controls="chain-body">
         <div>
           <h2 class="card-title" id="chaintitle">Hash-Chain Explorer</h2>
-          <p class="list-meta">Every entry, its prev_hash link, and the real Fiber payment_hash where there is one</p>
+          <p class="list-meta">Every entry, its previous-hash link, and Fiber payment hash where present</p>
         </div>
         <span class="list-meta" id="chain-chevron">Hide chain</span>
       </button>
@@ -164,13 +165,14 @@
 
     <section class="card" style="margin-bottom:16px">
       <div class="card-header"><div><h2 class="card-title">Issue or check a passport</h2><p class="list-meta">A signed summary of one shop's record, signed by the distributor, the shop and Consign. A verifier gives a one-time challenge so an old passport cannot be replayed.</p></div></div>
-      <div class="row-inline noprint">
-        <div class="field" style="flex:1;min-width:220px"><label for="nonce">Verifier's challenge</label><input class="input" id="nonce" placeholder="from the distributor you are applying to"></div>
-        <button type="button" class="btn-graphic" id="issue" style="align-self:flex-end">Issue a passport</button>
-      </div>
+      <form id="issue-form" class="row-inline noprint">
+        <div class="field" style="flex:1;min-width:220px"><label for="nonce">Verifier's challenge</label><input class="input" id="nonce" placeholder="from the distributor you are applying to" autocomplete="off" spellcheck="false"></div>
+        <button type="submit" class="btn-graphic" id="issue" style="align-self:flex-end">Issue a passport</button>
+      </form>
+      <div class="msg" id="passport-signin-note" hidden style="margin-top:10px">Sign in as a shop owner or distributor admin to issue a new passport, or paste a passport JSON below to verify it publicly. <a href="/index.html" class="text-link" style="margin-left:6px">Sign in →</a></div>
       <div class="msg" id="imsg" hidden role="status" style="margin-top:10px"></div>
       <details style="margin-top:12px"><summary>Or check a passport someone gave you</summary>
-        <textarea id="pin" placeholder="Paste passport JSON" style="margin:10px 0"></textarea>
+        <textarea id="pin" placeholder="Paste passport JSON" autocomplete="off" spellcheck="false" style="margin:10px 0"></textarea>
         <button type="button" class="btn" id="pcheck">Check this passport</button></details>
       <div id="pp" style="margin-top:14px"></div>
     </section>

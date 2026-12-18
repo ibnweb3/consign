@@ -1,6 +1,6 @@
 // Shop till. The handoff pack's layout (shop.html) wired to the real ledger and to real Fiber payments.
 // Fiber node start-up, peer/channel handling and payOnce() below are unchanged from the working version.
-import { api, $, esc, short, boot, say, scanOnce, getLedger, toast, UI, prodArt } from "/common.js";
+import { api, $, esc, short, boot, say, scanOnce, getLedger, toast, UI, prodArt, cleanName, skuName, REASON_LABEL, actorName, humanError } from "/common.js";
 const me = await boot("shop.html", ["shop_owner", "shop_cashier"]);
 if (me) run();
 
@@ -71,6 +71,8 @@ async function run() {
   // ---------- rendering ----------
   function renderSetup() {
     $("#modebox").hidden = !isOwner;
+    $("#setup-card").hidden = !isOwner;
+    if (!isOwner) return;
     $("#mode-group").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
     const set = (id, st, text) => { $(id).dataset.state = st; const t = $(`${id}-status`); if (t) t.textContent = text; };
     const demo = mode === "demo";
@@ -103,11 +105,11 @@ async function run() {
     if (!isOwner) { $("#opsbox").hidden = true; $("#retbox").hidden = true; $("#settle").hidden = true; return; }
     const waiting = s.ops.filter((o) => o.status === "WAITING_SHOP");
     $("#opsbox").hidden = !waiting.length;
-    $("#ops").innerHTML = waiting.map((o) => `<tr><td>${o.type === "COUNT" ? `Blind count by ${esc(o.by)}: ${o.fields.variance_units ? `${o.fields.variance_units} unit(s) short (${o.fields.counted.filter((c) => c.class).map((c) => `${esc(c.sku)} ${esc(c.class)}`).join(", ")})` : "everything matches"}` : `Delivery of ${o.fields.qty} × ${esc(o.fields.sku)}, ${o.fields.wholesale_value} tu${o.fields.batch ? `, batch ${esc(o.fields.batch)}` : ""}${o.fields.expiry ? `, expires ${esc(o.fields.expiry)}` : ""}`}</td>
+    $("#ops").innerHTML = waiting.map((o) => `<tr><td>${o.type === "COUNT" ? `Blind count by ${esc(actorName(o.by))}: ${o.fields.variance_units ? `${o.fields.variance_units} unit(s) short (${o.fields.counted.filter((c) => c.class).map((c) => `${esc(skuName(c.sku, s.items))}: ${esc(REASON_LABEL[c.class] || c.class)}`).join(", ")})` : "everything matches"}` : `Delivery of ${o.fields.qty} × ${esc(skuName(o.fields.sku, s.items))}, ${o.fields.wholesale_value} tu${o.fields.batch ? `, batch ${esc(o.fields.batch)}` : ""}${o.fields.expiry ? `, expires ${esc(o.fields.expiry)}` : ""}`}</td>
       <td class="n"><button type="button" class="btn btn-sm" data-ack="${o.id}">Co-sign</button> <button type="button" class="btn btn-sm" data-rej="${o.id}">Reject</button></td></tr>`).join("");
     $("#retbox").hidden = false;
     if (!$("#rsku").options.length) $("#rsku").innerHTML = s.items.map((i) => `<option value="${i.sku}">${esc(i.name)}</option>`).join("");
-    const open = s.items.filter((i) => i.open > 0), sig = JSON.stringify(open.map((i) => [i.sku, i.open, busy, channelReady()]));
+    const open = s.items.filter((i) => i.open > 0), sig = JSON.stringify(open.map((i) => [i.sku, i.open, busy, channelReady(), online()]));
     $("#settle").hidden = !open.length;
     if (sig !== settleSig) {
       settleSig = sig;
@@ -122,7 +124,7 @@ async function run() {
         <div><div style="font-weight:700;font-size:13.5px">${esc(i.name)}</div>
           <div class="list-meta tabular">${a} on shelf${qd ? ` · ${qd} queued` : ""}</div>
           <div class="list-meta mono">${esc(i.barcode)}</div></div>
-        <div class="row-between" style="margin-top:auto"><strong class="tabular" style="font-size:14.5px">${isOwner ? `${fmt(i.wholesale)} tu` : `${fmt(i.retail)} tu`}</strong>${isOwner ? `<span class="badge badge-live">+${fmt(i.retail - i.wholesale)} kept</span>` : `<span class="list-meta">retail</span>`}</div>
+        <div class="row-between" style="margin-top:auto"><strong class="tabular" style="font-size:14.5px">${isOwner ? `${fmt(i.wholesale)} tu` : `${fmt(i.retail)} tu`}</strong>${a < 1 ? `<span class="badge badge-danger">Out of stock</span>` : isOwner ? `<span class="badge badge-live">+${fmt(i.retail - i.wholesale)} kept</span>` : `<span class="list-meta">retail</span>`}</div>
       </button>`;
     }).join("");
   }
@@ -136,10 +138,10 @@ async function run() {
     $("#checkout-qty").textContent = o.q;
     $("#checkout-retail-total").textContent = `${fmt(o.retail)} tu`; $("#checkout-margin-total").textContent = `${fmt(o.margin)} tu`; $("#checkout-wholesale-total").textContent = `${fmt(o.ws)} tu`;
     $("#qty-plus").disabled = o.q >= avail(o.i); $("#qty-minus").disabled = o.q <= 1;
-    const f = floatTu(), low = isOwner && f != null && o.ws > f;
-    const err = tillError || (low ? `The channel float is ${f} tu and this sale needs ${fmt(o.ws)} tu. Open a replenishment channel or sell fewer.` : "");
+    const f = floatTu(), low = isOwner && f != null && o.ws > f, out = avail(o.i) < 1;
+    const err = tillError || (out ? "Out of stock — ask the distributor to restock." : low ? `The channel float is ${f} tu and this sale needs ${fmt(o.ws)} tu. Open a replenishment channel or sell fewer.` : "");
     const pe = $("#pos-error"); pe.hidden = !err; pe.textContent = err;
-    const stuck = !o.q || avail(o.i) < 1 || busy || low || (online() && !ready);
+    const stuck = !o.q || out || busy || low || (online() && !ready);
     $("#btn-pay-sale").disabled = stuck; $("#btn-pay-spinner").hidden = !busy;
     $("#btn-pay-label").textContent = busy ? "Settling over Fiber…" : online() ? "Record Sale & Pay Wholesale" : "Record Sale (queue, no signal)";
     $("#pay-note").textContent = isOwner ? "One real Fiber payment." : "Paid by the owner's node.";
@@ -155,14 +157,15 @@ async function run() {
     const fl = floatTu(); $("#receipt-balance").parentElement.hidden = !isOwner; $("#receipt-balance").textContent = fl != null ? `${fl} tu` : "—";
     $("#receipt-hash-box").hidden = !r.hash; $("#receipt-hash").textContent = r.hash || ""; $("#receipt-copy-hash").dataset.copy = r.hash || "";
   }
+  const QSTATE = { QUEUED_OFFLINE: "Queued offline", SETTLING: "Settling…", RECONCILE_REQUIRED: "Needs review" };
   function render() {
     const s = state; if (!s) return;
-    $("#title").textContent = `Shop Till: ${s.shop.name}`;
+    $("#title").textContent = `Shop Till · ${cleanName(s.shop.name)}`;
     UI.setConnectionStatus(online() && (mode === "own" ? own.peerOk : s.channel?.ok !== false) ? "online" : "offline", online() ? (mode === "own" ? (own.peerOk ? "Own node connected" : "Own node starting") : "Demo shop node") : "No signal");
     renderSetup(); renderOwner(); renderOps(); renderGrid(); renderCheckout(); showReceipt();
     const net = $("#net"); net.textContent = online() ? "Online" : "No signal: sales are queued"; net.className = `badge ${online() ? "badge-live" : "badge-danger"}`;
     $("#qbox").hidden = !queue.length; $("#qcap").textContent = s.offline_cap_units;
-    $("#queue").innerHTML = queue.map((q) => `<tr><td>${esc(q.sku)}</td><td class="n">${q.qty}</td><td>${badge(q.state === "RECONCILE_REQUIRED" ? "badge-danger" : "badge-mock", q.state)}</td><td>${esc(q.note || "")} ${q.state === "RECONCILE_REQUIRED" ? `<button type="button" class="btn btn-sm" data-qdel="${q.id}">Remove</button>` : ""}</td></tr>`).join("");
+    $("#queue").innerHTML = queue.map((q) => `<tr><td>${esc(skuName(q.sku, s.items))}</td><td class="n">${q.qty}</td><td>${badge(q.state === "RECONCILE_REQUIRED" ? "badge-danger" : "badge-mock", QSTATE[q.state] || q.state)}</td><td>${esc(q.note ? humanError(q.note) : "—")} ${q.state === "RECONCILE_REQUIRED" ? `<button type="button" class="btn btn-sm" data-qdel="${q.id}">Remove</button>` : ""}</td></tr>`).join("");
   }
   const renderPays = () => { $("#pays").innerHTML = pays.length ? pays.slice().reverse().map((p) => `<tr><td>${p.t}</td><td>${esc(p.what)}</td><td class="n">${p.amount} tu</td><td class="mono">${esc(short(p.hash || ""))}</td><td>${p.result}</td></tr>`).join("") : '<tr><td colspan="5" class="list-meta">Nothing paid from this page yet.</td></tr>'; };
 
@@ -185,14 +188,14 @@ async function run() {
   }
   async function pay(kind, sku, qty, order_id = crypto.randomUUID()) {
     busy = true; render();
-    const row = { t: new Date().toLocaleTimeString(), what: `${kind === "sale" ? "Sale" : "Settle missing"} ${sku} × ${qty}${mode === "demo" ? " (demo shop)" : ""}`, amount: "…", result: "Paying over Fiber…" };
+    const row = { t: new Date().toLocaleTimeString(), what: `${kind === "sale" ? "Sale" : "Settle missing"} · ${skuName(sku, state?.items)} × ${qty}${mode === "demo" ? " (demo)" : ""}`, amount: "…", result: "Paying over Fiber…" };
     pays.push(row); renderPays();
     let out = null;
     try {
       const r = await payOnce(kind, sku, qty, order_id); row.amount = r.amount; row.hash = r.hash;
       row.result = badge("badge-live", "Real Fiber payment, logged");
       out = r;
-    } catch (e) { row.result = `${badge("badge-danger", "Failed")} ${esc(UI.humanizeFiberError(e))}`; out = { error: e }; }
+    } catch (e) { row.result = `${badge("badge-danger", "Failed")} ${esc(humanError(e))}`; out = { error: e }; }
     busy = false; renderPays(); await tick(); return out;
   }
 
@@ -207,7 +210,7 @@ async function run() {
     }
     tillError = "";
     const r = await pay("sale", o.i.sku, o.q);
-    if (r.error) { tillError = UI.humanizeFiberError(r.error); return render(); }
+    if (r.error) { tillError = humanError(r.error); return render(); }
     receipt = { name: o.i.name, q: o.q, ws: o.ws, retail: o.retail, hash: r.hash, queued: false, time: new Date().toLocaleString() }; qty = 1;
     toast(`Sale settled: ${short(r.hash)}`); render();
   }
@@ -235,14 +238,23 @@ async function run() {
   }
 
   // ---------- events ----------
-  const act = async (fn, okText) => { try { await fn(); if (okText) toast(okText); } catch (e) { toast(e.message, true); } tick(); };
+  const act = async (fn, okText) => { try { await fn(); if (okText) toast(okText); } catch (e) { toast(humanError(e), true); } tick(); };
   window.ConsignHooks.onStartNode = () => startOwn();
   window.ConsignHooks.onOpenChannel = () => act(async () => { await openOwnChannel(); }, "Opening channel. About two minutes.");
   document.addEventListener("click", async (ev) => {
     const t = ev.target.closest("button, [data-sku]"); if (!t || t.disabled) return;
     const d = t.dataset;
     if (d.sku) { selected = d.sku; qty = 1; receipt = null; tillError = ""; return render(); }
-    if (d.mode) { mode = d.mode; localStorage.setItem("consign-mode", mode); if (mode === "own") startOwn(); return tick(); }
+    if (d.mode) {
+      mode = d.mode; localStorage.setItem("consign-mode", mode);
+      if (mode === "own") {
+        $("#setup-body").hidden = false;
+        $("#setup-toggle").setAttribute("aria-expanded", "true");
+        $("#setup-chevron").textContent = "Hide";
+        startOwn();
+      }
+      return tick();
+    }
     if (d.settle) { const sku = d.settle, n = Number(document.querySelector(`[data-sq="${sku}"]`).value); pay("settle", sku, n); }
     if (d.ack) act(() => api("/api/ops/ack", { id: d.ack }), "Co-signed and logged.");
     if (d.rej) act(() => api("/api/ops/reject", { id: d.rej }), "Rejected.");
@@ -260,8 +272,13 @@ async function run() {
   $("#offline").onchange = () => { render(); drain(); };
   addEventListener("online", () => drain());
   $("#bc").addEventListener("keydown", (e) => { if (e.key !== "Enter") return; const v = $("#bc").value; $("#bc").value = ""; addByBarcode(v); });
-  $("#scan").onclick = async () => { try { $("#vid").hidden = false; const c = await scanOnce($("#vid")); await addByBarcode(c); } catch (e) { toast(e.message, true); } $("#vid").hidden = true; };
-  $("#rgo").onclick = () => act(() => api("/api/return", { sku: $("#rsku").value, qty: Number($("#rqty").value), reason: $("#rwhy").value }), "Return proposed. The distributor co-signs to confirm.");
+  $("#scan").onclick = async () => { try { $("#vid").hidden = false; const c = await scanOnce($("#vid")); await addByBarcode(c); } catch (e) { toast(humanError(e), true); } $("#vid").hidden = true; };
+  $("#form-return").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const btn = $("#rgo"); btn.disabled = true;
+    await act(() => api("/api/return", { sku: $("#rsku").value, qty: Number($("#rqty").value), reason: $("#rwhy").value }), "Return proposed. The distributor co-signs to confirm.");
+    btn.disabled = false;
+  };
 
   async function tick() {
     try {
@@ -271,6 +288,11 @@ async function run() {
     } catch (e) { console.warn(e); }
     render(); drain();
   }
-  if (mode === "own") startOwn();
+  if (mode === "own") {
+    $("#setup-body").hidden = false;
+    $("#setup-toggle").setAttribute("aria-expanded", "true");
+    $("#setup-chevron").textContent = "Hide";
+    startOwn();
+  }
   await tick(); setInterval(() => { if (!busy) tick(); }, 4000);
 }

@@ -23,11 +23,7 @@
     <div class="page-head">
       <div>
         <h1 class="page-title" id="page-title">Distributor Overview</h1>
-        <p class="page-sub" id="page-sub">Stock out on credit, paid per sale.</p>
-      </div>
-      <div class="row-wrap">
-        <span class="badge badge-live">Fiber Payment: Live</span>
-        <span class="badge badge-sim">Funder Advance: Simulated</span>
+        <p class="page-sub" id="page-sub">Stock out on credit, paid per sale over Fiber.</p>
       </div>
     </div>
 
@@ -68,14 +64,13 @@
           </button>
           <button type="button" class="btn" id="btn-rates">Rates</button>
           <button type="button" class="btn" id="btn-anchor">Anchor on CKB</button>
-          <a class="btn" href="/verify.html">Verify the record</a>
         </div>
       </div>
 
       <div class="grid-tiles">
-        <button type="button" class="tile-btn" data-tone="accent" id="tile-restock" data-open-modal="modal-restock">
+        <button type="button" class="tile-btn" data-tone="accent" id="tile-products">
           <span class="tile-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M12 22V12M21 8l-9 4-9-4"/></svg></span>
-          <span><span class="tile-title">Restock</span><span class="tile-sub" id="tile-restock-sub">Send stock</span></span>
+          <span><span class="tile-title">Products</span><span class="tile-sub">Manage catalog</span></span>
         </button>
 
         <button type="button" class="tile-btn" data-tone="info" id="tile-count">
@@ -97,7 +92,7 @@
 
     <!-- Waiting for a co-signature -->
     <section class="card" id="ops-card" style="margin-bottom:16px" hidden>
-      <div class="card-header"><div><h2 class="card-title">Waiting on signatures</h2><p class="list-meta">Restocks, counts and returns need both the distributor and the shop to sign before they enter the log.</p></div></div>
+      <div class="card-header"><div><h2 class="card-title">Waiting on signatures</h2><p class="list-meta">Both parties co-sign deliveries, counts, and returns before logging.</p></div></div>
       <div class="scroll"><table><tbody id="ops-rows"></tbody></table></div>
     </section>
 
@@ -141,7 +136,7 @@
       <div class="card">
         <div class="card-header">
           <div><h2 class="card-title">Wholesale Repayment Split</h2><p class="list-meta">2-way allocation of each wholesale payment</p></div>
-          <span class="badge badge-sim" id="split-badge">[Simulated Split]</span>
+          <span class="badge badge-sim" id="split-badge">Advance simulated</span>
         </div>
         <div class="split-ratio-bar" aria-label="Wholesale split ratio">
           <div class="split-ratio-dist" id="split-bar-dist" style="width:70%"></div>
@@ -191,20 +186,20 @@
       </div>
 
       <div class="card">
-        <div class="card-header"><div><h2 class="card-title">Credit across distributors</h2><p class="list-meta">One shop, many distributors</p></div></div>
+        <div class="card-header"><div><h2 class="card-title">Credit across distributors</h2><p class="list-meta">Shared limit across all distributors</p></div></div>
         <div class="scroll"><table><thead><tr><th>Distributor</th><th class="n">Unpaid</th><th class="n">Limit</th></tr></thead><tbody id="exposure-rows"></tbody></table></div>
         <p class="sub" id="exposure-note"></p>
-        <h3 class="card-eyebrow" style="margin-top:14px;display:block">Take a passport from another distributor</h3>
-        <div class="row-inline" style="margin:8px 0"><button type="button" class="btn btn-sm" id="chal">Make a fresh challenge</button><span class="mono" id="nonce"></span></div>
-        <p class="sub">Paste the shop's passport for this challenge. One use, 15 minutes.</p>
-        <textarea id="ppin" placeholder="Paste a passport JSON" aria-label="Passport JSON" style="margin-top:8px"></textarea>
-        <div class="row-inline" style="margin-top:8px"><button type="button" class="btn-graphic" id="ppgo">Check and accept</button></div>
+        <h3 class="card-eyebrow" style="margin-top:14px;display:block">Accept a passport from another distributor</h3>
+        <div class="row-inline" style="margin:8px 0"><button type="button" class="btn btn-sm" id="chal">New challenge</button><span class="mono" id="nonce"></span><button type="button" class="copy-btn" id="copy-nonce" hidden>Copy</button></div>
+        <p class="sub">One-time challenge (15 min). Paste the shop's signed passport JSON below.</p>
+        <textarea id="ppin" placeholder="Paste passport JSON" aria-label="Passport JSON" autocomplete="off" spellcheck="false" style="margin-top:8px"></textarea>
+        <div class="row-inline" style="margin-top:8px"><button type="button" class="btn-graphic" id="ppgo">Verify &amp; accept</button></div>
         <div class="msg" id="pmsg" hidden role="status" style="margin-top:8px"></div>
       </div>
     </section>
 
     <section class="card" style="margin-bottom:16px">
-      <div class="card-header"><div><h2 class="card-title">Funder payouts</h2><p class="list-meta">Each real payment's funder share is paid from this distributor's node to the funder's node over Fiber. If the funder is offline or there is no route, it stays owed and is retried; nothing is dropped.</p></div></div>
+      <div class="card-header"><div><h2 class="card-title">Funder payouts</h2><p class="list-meta">Funder shares paid over Fiber per sale. Offline payouts stay queued and retry automatically.</p></div></div>
       <div class="scroll"><table><thead><tr><th>Sale payment</th><th class="n">Amount</th><th>State</th><th class="n">Tries</th><th>Note</th></tr></thead><tbody id="payout-rows"></tbody></table></div>
     </section>
 
@@ -227,9 +222,9 @@
       </div>
       <form id="form-restock" class="stack-md">
         <p class="sub" style="margin:0">Blocked over the credit limit or while stock is missing. The shop co-signs receipt.</p>
-        <div class="field"><label for="restock-sku">SKU</label><select id="restock-sku" class="select"></select></div>
+        <div class="field"><label for="restock-sku">Product</label><select id="restock-sku" class="select"></select></div>
         <div class="field"><label for="restock-qty">Quantity</label><input id="restock-qty" class="input tabular" type="number" min="1" max="200" value="5" required /></div>
-        <div class="field"><label for="restock-batch">Batch (optional)</label><input id="restock-batch" class="input" placeholder="auto" /></div>
+        <div class="field"><label for="restock-batch">Batch (optional)</label><input id="restock-batch" class="input" placeholder="Auto-generated" autocomplete="off" spellcheck="false" /></div>
         <div class="field"><label for="restock-expiry">Expiry (optional)</label><input id="restock-expiry" class="input" type="date" /></div>
         <div class="pos-error" id="restock-hardstop-msg" hidden></div>
         <div class="row-between">
@@ -249,12 +244,12 @@
       </div>
       <form id="form-shrink" class="stack-md">
         <p class="sub" style="margin:0">Simulates cash sales that were never recorded. The next count finds them.</p>
-        <div class="field"><label for="shrink-sku">SKU</label><select id="shrink-sku" class="select"></select></div>
+        <div class="field"><label for="shrink-sku">Product</label><select id="shrink-sku" class="select"></select></div>
         <div class="field"><label for="shrink-qty">Units sold off the books</label><input id="shrink-qty" class="input tabular" type="number" min="1" max="50" value="2" required /></div>
         <div class="pos-error" id="shrink-msg" hidden></div>
         <div class="row-between">
           <button type="button" class="btn" data-close-modal="modal-shrink">Cancel</button>
-          <button type="submit" class="btn-graphic">Shop sells off the books</button>
+          <button type="submit" class="btn-graphic" id="btn-submit-shrink">Simulate off-book sale</button>
         </div>
       </form>
     </div>

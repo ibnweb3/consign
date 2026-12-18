@@ -27,7 +27,7 @@
       </div>
       <div class="row-wrap">
         <span class="badge badge-neutral tabular" id="float-badge" hidden>Channel float: <strong id="pos-channel-balance" style="margin-left:4px">—</strong></span>
-        <span class="badge badge-mock">[Mock: Customer Sale]</span>
+        <span class="badge badge-mock">Mock customer sale</span>
       </div>
     </div>
 
@@ -44,16 +44,16 @@
     </section>
 
     <!-- Collapsible 3-step Fiber channel setup -->
-    <section class="card card-tight" style="margin-bottom:16px">
-      <button type="button" class="accordion-toggle" id="setup-toggle" aria-expanded="true" aria-controls="setup-body">
+    <section class="card card-tight" id="setup-card" style="margin-bottom:16px">
+      <button type="button" class="accordion-toggle" id="setup-toggle" aria-expanded="false" aria-controls="setup-body">
         <div class="row">
           <strong style="font-size:14px">Fiber Channel Setup</strong>
           <span class="badge badge-neutral" id="setup-overall-badge">3 steps</span>
         </div>
-        <span class="list-meta" id="setup-chevron">Hide</span>
+        <span class="list-meta" id="setup-chevron">Show</span>
       </button>
 
-      <div id="setup-body">
+      <div id="setup-body" hidden>
         <div class="setup-steps">
           <div class="setup-step" id="step-node" data-state="active">
             <div class="row"><span class="step-num">1</span><strong style="font-size:13.5px">Start browser node</strong></div>
@@ -96,10 +96,11 @@
           <span class="badge badge-neutral" id="net">Online</span>
         </div>
         <div class="row-between noprint" style="gap:10px;flex-wrap:wrap;margin-bottom:14px">
-          <div class="row-inline"><label for="bc">Barcode</label><input class="input" id="bc" inputmode="numeric" style="width:170px" placeholder="type or scan, Enter"><button type="button" class="btn btn-sm" id="scan">Scan with camera</button></div>
+          <div class="row-inline"><label for="bc">Barcode</label><input class="input" id="bc" inputmode="numeric" style="width:170px" placeholder="type or scan, Enter" autocomplete="off" spellcheck="false"><button type="button" class="btn btn-sm" id="scan">Scan with camera</button></div>
           <label class="row-inline" for="offline" style="cursor:pointer"><span class="list-meta">Simulate no signal <span class="badge badge-demo">Demo</span></span><span class="switch"><input type="checkbox" id="offline"><span class="switch-track"></span></span></label>
         </div>
         <video id="vid" playsinline muted hidden style="margin-bottom:12px"></video>
+        <div class="msg" id="smsg" hidden role="status" style="margin-bottom:12px"></div>
         <div class="sku-grid" id="sku-grid"><div class="empty-state" style="grid-column:1 / -1">Loading…</div></div>
       </div>
 
@@ -166,7 +167,7 @@
           <div class="receipt-divider"></div>
 
           <div class="stack-sm" id="receipt-hash-box">
-            <span class="list-meta">Fiber payment_hash</span>
+            <span class="list-meta">Fiber payment hash</span>
             <div class="row-between" style="gap:8px">
               <span class="hash-chip" style="flex:1;min-width:0"><span class="truncate" id="receipt-hash">—</span></span>
               <button type="button" class="btn btn-sm" id="receipt-copy-hash" data-copy="">Copy</button>
@@ -178,7 +179,7 @@
     </section>
 
     <section class="card" id="qbox" style="margin-top:16px" hidden>
-      <div class="card-header"><div><h2 class="card-title">Sales waiting for signal</h2><p class="list-meta">Rung up with no connection. They are not paid yet, so they change nothing in the books. They settle one by one when the connection is back. Limit: <span id="qcap"></span> units queued.</p></div></div>
+      <div class="card-header"><div><h2 class="card-title">Sales waiting for signal</h2><p class="list-meta">Recorded offline. Settles automatically over Fiber once reconnected (max <span id="qcap"></span> units).</p></div></div>
       <div class="scroll"><table><thead><tr><th>Item</th><th class="n">Units</th><th>State</th><th>Note</th></tr></thead><tbody id="queue"></tbody></table></div>
     </section>
 
@@ -189,12 +190,12 @@
 
     <section class="card" id="retbox" style="margin-top:16px" hidden>
       <div class="card-header"><div><h2 class="card-title">Return stock to the distributor</h2><p class="list-meta">The distributor co-signs.</p></div></div>
-      <div class="row-inline">
+      <form id="form-return" class="row-inline">
         <label>Item <select class="select" id="rsku"></select></label>
-        <label>Units <input class="input" id="rqty" type="number" min="1" value="1" style="width:80px"></label>
+        <label>Units <input class="input tabular" id="rqty" type="number" min="1" value="1" required style="width:80px"></label>
         <label>Reason <select class="select" id="rwhy"><option>expired</option><option>damaged</option><option>slow seller</option></select></label>
-        <button type="button" class="btn" id="rgo">Propose return</button>
-      </div>
+        <button type="submit" class="btn" id="rgo">Propose return</button>
+      </form>
     </section>
 
     <section class="card" style="margin-top:16px">

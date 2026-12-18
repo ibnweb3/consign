@@ -29,13 +29,15 @@
 
     <section class="card" style="margin-bottom:16px">
       <div class="row-between noprint" style="gap:10px;flex-wrap:wrap;margin-bottom:12px">
-        <div class="row-inline"><label for="bc">Scan or type a barcode</label><input class="input" id="bc" inputmode="numeric" style="width:180px"><button type="button" class="btn btn-sm" id="scan">Scan with camera</button></div>
+        <div class="row-inline"><label for="bc">Scan or type a barcode</label><input class="input" id="bc" inputmode="numeric" placeholder="Type or scan, Enter" autocomplete="off" spellcheck="false" style="width:190px"><button type="button" class="btn btn-sm" id="scan">Scan with camera</button></div>
       </div>
       <video id="vid" playsinline muted hidden style="margin-bottom:12px"></video>
       <div class="msg" id="bmsg" hidden role="status" style="margin-bottom:12px"></div>
-      <div class="scroll"><table><thead><tr><th>Item</th><th class="n">Counted on the shelf</th><th>If short, why?</th></tr></thead><tbody id="rows"></tbody></table></div>
-      <div class="row-inline" style="margin-top:14px"><label>Shelf photo <input type="file" id="photo" accept="image/*" capture="environment"></label><span class="mono mono-break" id="hash"></span></div>
-      <div class="row-inline" style="margin-top:14px"><button type="button" class="btn-graphic" id="submit">Submit count</button></div>
+      <form id="count-form">
+        <div class="scroll"><table class="count-table"><thead><tr><th>Item</th><th class="n">Counted on the shelf</th><th>If short, why?</th></tr></thead><tbody id="rows"></tbody></table></div>
+        <div class="row-inline" style="margin-top:14px"><label for="photo">Shelf photo</label><input type="file" id="photo" accept="image/*" capture="environment"><span class="list-meta mono" id="hash"></span></div>
+        <div class="row-inline" style="margin-top:14px"><button type="submit" class="btn-graphic" id="submit">Submit count</button></div>
+      </form>
       <div class="msg" id="msg" hidden role="status" style="margin-top:12px"></div>
     </section>
 

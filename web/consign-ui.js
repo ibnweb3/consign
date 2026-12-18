@@ -57,8 +57,7 @@
     return `<svg width="38" height="38" viewBox="0 0 40 40" fill="none"><path d="M20 6l12 6.5v15L20 34 8 27.5v-15L20 6z" fill="#E6ECE9" stroke="#0F5F4A" stroke-width="1.8"/><path d="M20 34V19.5M32 12.5L20 19.5 8 12.5" stroke="#0F5F4A" stroke-width="1.6"/></svg>`;
   }
 
-  /* Deterministic inline visual matrix SVG (decorative visual fingerprint;
-     swap with a real QR encoder like qrcode.js when you want camera scanning). */
+  /* Deterministic 7x7 symmetric cryptographic identicon (visual hash fingerprint; not a scannable QR code). */
   function renderVisualCodeSvg(seedStr) {
     const str = String(seedStr || "consign");
     let h = 2166136261 >>> 0;
@@ -66,28 +65,25 @@
       h ^= str.charCodeAt(i);
       h = Math.imul(h, 16777619) >>> 0;
     }
-    const size = 21;
+    const size = 7;
     const rects = [];
-    function finder(ox, oy) {
-      rects.push(`<rect x="${ox}" y="${oy}" width="7" height="7" rx="1" fill="currentColor"/>`);
-      rects.push(`<rect x="${ox + 1}" y="${oy + 1}" width="5" height="5" rx="0.6" fill="#fff"/>`);
-      rects.push(`<rect x="${ox + 2}" y="${oy + 2}" width="3" height="3" rx="0.4" fill="currentColor"/>`);
-    }
-    finder(0, 0);
-    finder(size - 7, 0);
-    finder(0, size - 7);
     for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const inFinder = (x < 8 && y < 8) || (x >= size - 8 && y < 8) || (x < 8 && y >= size - 8);
-        if (inFinder) continue;
-        h ^= (x * 31 + y * 17) >>> 0;
+      for (let x = 0; x < 4; x++) {
+        h ^= (x * 37 + y * 19 + 11) >>> 0;
         h = Math.imul(h, 16777619) >>> 0;
         if ((h & 1) === 1) {
-          rects.push(`<rect x="${x}" y="${y}" width="1" height="1" rx="0.2" fill="currentColor"/>`);
+          rects.push(`<rect x="${x}" y="${y}" width="0.86" height="0.86" rx="0.22" fill="currentColor"/>`);
+          if (x < 3) {
+            const mx = size - 1 - x;
+            rects.push(`<rect x="${mx}" y="${y}" width="0.86" height="0.86" rx="0.22" fill="currentColor"/>`);
+          }
         }
       }
     }
-    return `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="Passport visual matrix">${rects.join("")}</svg>`;
+    if (!rects.length) {
+      rects.push(`<rect x="2" y="2" width="3" height="3" rx="0.5" fill="currentColor"/>`);
+    }
+    return `<svg viewBox="-0.2 -0.2 ${size + 0.26} ${size + 0.26}" role="img" aria-label="Cryptographic hash fingerprint">${rects.join("")}</svg>`;
   }
 
   /* ---------- Theme ---------- */
@@ -112,8 +108,12 @@
   }
 
   function toggleTheme() {
-    const current = document.documentElement.getAttribute("data-theme") || "light";
+    const root = document.documentElement;
+    root.classList.add("no-transitions");
+    const current = root.getAttribute("data-theme") || "light";
     applyTheme(current === "dark" ? "light" : "dark");
+    void root.offsetHeight;
+    root.classList.remove("no-transitions");
   }
 
   /* ---------- Sliding Pill Nav ---------- */
@@ -368,13 +368,18 @@
   function renderActivityChart(days) {
     const host = document.getElementById("activity-chart");
     if (!host || !Array.isArray(days)) return;
+    if (!days.length || days.every((d) => !(Number(d.value) > 0))) {
+      host.innerHTML = `<div class="empty-state" style="grid-column:1 / -1">No sales in the last 7 days yet.</div>`;
+      return;
+    }
     const max = Math.max(1, ...days.map((d) => Number(d.value) || 0));
     host.innerHTML = days
       .map((d) => {
-        const pct = Math.max(4, Math.round(((Number(d.value) || 0) / max) * 100));
+        const val = Number(d.value) || 0;
+        const pct = val > 0 ? Math.max(6, Math.round((val / max) * 100)) : 0;
         return `<div class="bar-col">
           <div class="bar-tip tabular">${escapeHtml(d.value)} ${escapeHtml(d.unit || "tu")}</div>
-          <div class="bar-track"><div class="bar-fill" data-h="${pct}"></div></div>
+          <div class="bar-track"><div class="bar-fill${val === 0 ? " is-zero" : ""}" data-h="${pct}"></div></div>
           <span class="bar-day">${escapeHtml(d.label)}</span>
         </div>`;
       })
@@ -416,6 +421,19 @@
     });
   }
 
+  const CHAIN_EVENT_TITLE = {
+    SALE: "Sale",
+    RESTOCK: "Delivery",
+    RETURN: "Return",
+    STOCK_COUNT: "Stock count",
+    VARIANCE: "Missing stock",
+    VARIANCE_SETTLED: "Missing stock paid",
+    SETTINGS: "Rates changed",
+    FUNDER_PAID: "Funder paid",
+    PASSPORT_ACCEPTED: "Passport accepted",
+    GENESIS: "Ledger opened"
+  };
+
   function renderChainEntries(entries, verificationResults = []) {
     const host = document.getElementById("chain-list");
     if (!host) return;
@@ -431,19 +449,21 @@
         const stateAttr = vr ? String(vr.valid) : "unknown";
         const badgeHtml = vr
           ? vr.valid
-            ? `<span class="badge badge-live">VALID</span>`
-            : `<span class="badge badge-danger">INVALID</span>`
+            ? `<span class="badge badge-live">Valid</span>`
+            : `<span class="badge badge-danger">Invalid</span>`
           : `<span class="badge badge-neutral">Unchecked</span>`;
         const fiberHash = e.payload && e.payload.fiber_payment_hash;
+        const title = CHAIN_EVENT_TITLE[e.event_type] || e.event_type || "Entry";
+        const when = e.timestamp ? new Date(e.timestamp).toLocaleString() : "";
         return `<div class="chain-entry" data-valid="${stateAttr}">
           <div class="row-between">
             <div class="row-wrap">
               <span class="badge badge-neutral mono">#${escapeHtml(idx)}</span>
-              <strong>${escapeHtml(e.event_type)}</strong>
+              <strong>${escapeHtml(title)}</strong>
               ${fiberHash ? `<span class="badge badge-live">Fiber Proof</span>` : ""}
             </div>
             <div class="row-wrap">
-              <span class="list-meta mono">${escapeHtml(e.timestamp || "")}</span>
+              <span class="list-meta" title="${escapeHtml(e.timestamp || "")}">${escapeHtml(when)}</span>
               ${badgeHtml}
             </div>
           </div>
@@ -588,7 +608,10 @@
       }
       if (e.key === "Escape") {
         closeDrawer();
-        document.querySelectorAll(".overlay.is-open").forEach((m) => m.classList.remove("is-open"));
+        document.querySelectorAll(".overlay.is-open").forEach((m) => {
+          m.classList.remove("is-open");
+          m.setAttribute("aria-hidden", "true");
+        });
         return;
       }
       const tag = (e.target.tagName || "").toLowerCase();
@@ -596,9 +619,6 @@
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === "t" || e.key === "T") toggleTheme();
-      if (e.key === "1") location.href = "index.html";
-      if (e.key === "2") location.href = "shop.html";
-      if (e.key === "3") location.href = "verify.html";
     });
   }
 
@@ -634,7 +654,6 @@
         return undefined;
       }
     }
-    toast("Hook not wired yet", `Attach window.ConsignHooks.${name} to your Fiber logic.`, "warn");
     return undefined;
   }
 
@@ -665,6 +684,7 @@
       }
       if (e.target.classList && e.target.classList.contains("overlay")) {
         e.target.classList.remove("is-open");
+        e.target.setAttribute("aria-hidden", "true");
       }
     });
 
